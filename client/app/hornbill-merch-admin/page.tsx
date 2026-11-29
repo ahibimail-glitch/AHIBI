@@ -83,6 +83,7 @@ export default function HornbillMerchManagerPage() {
   }
 
   useEffect(()=>{if(token&&!loaded)loadCatalog(token);},[token,loaded]);
+  useEffect(()=>{if(catalog.categories.length&&!showcaseCategory)setShowcaseCategory(catalog.categories[0]);},[catalog.categories,showcaseCategory]);
 
   async function signIn(e:FormEvent) {
     e.preventDefault();setBusy(true);setError("");
