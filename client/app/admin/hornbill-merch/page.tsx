@@ -1,7 +1,8 @@
 "use client";
 
 import { type FormEvent, useEffect, useState } from "react";
-import { getApiUrl } from "@/config";
+
+const merchApiUrl=(path:string)=>"/api/hornbill-festival-merch/"+path;
 
 type Manager = { _id?: string; id?: string; username: string; active: boolean; lastLoginAt?: string | null; createdAt?: string };
 
@@ -21,7 +22,7 @@ export default function HornbillMerchAdminAccountsPage() {
     if (!currentToken) return;
     setError("");
     try {
-      const response = await fetch(getApiUrl("hornbill-festival-merch/admin/managers"), {
+      const response = await fetch(merchApiUrl("admin/managers"), {
         headers: { Authorization: "Bearer " + currentToken },
       });
       const payload = await response.json();
@@ -35,7 +36,7 @@ export default function HornbillMerchAdminAccountsPage() {
   async function createAccount(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError(""); setMessage(""); setCreatedAccount(null);
     try {
-      const response = await fetch(getApiUrl("hornbill-festival-merch/admin/managers"), {
+      const response = await fetch(merchApiUrl("admin/managers"), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
         body: JSON.stringify({ username, password }),
@@ -55,7 +56,7 @@ export default function HornbillMerchAdminAccountsPage() {
     if (!id) return;
     setBusy(true); setError(""); setMessage("");
     try {
-      const response = await fetch(getApiUrl("hornbill-festival-merch/admin/managers/" + id), {
+      const response = await fetch(merchApiUrl("admin/managers/" + id), {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
         body: JSON.stringify({ active: !manager.active }),
