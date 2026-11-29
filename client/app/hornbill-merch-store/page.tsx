@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence, useScroll } from "framer-motion";
-import { ArrowDown, ArrowRight, Check, Minus, Plus, Search, ShoppingBag, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, ChevronLeft, ChevronRight, Minus, Plus, Search, ShoppingBag, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { createAuthRedirectUrl } from "@/utils/redirectUtils";
@@ -18,6 +18,30 @@ type Product = {
 type Line = { sku:string; name:string; price:number; image:string; quantity:number; design?:string; color?:string; size?:string; designMix?:Record<string,number>; unitMode?:"single"|"pack"; stockLimit?:number };
 type Address = { fullName:string; phone:string; addressLine1:string; addressLine2:string; city:string; state:string; postalCode:string; country:string };
 const money = (n:number) => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(n);
+type ProductPhoto = { src: string; label: string };
+
+function productPhotos(product: Product): ProductPhoto[] {
+  const candidates: ProductPhoto[] = [
+    { src: product.image, label: "Main product photo" },
+    ...(product.images || []).map((src, index) => ({ src, label: `Product photo ${index + 1}` })),
+    ...(product.variantMockups || []).flatMap((variant, variantIndex) =>
+      (variant.images || []).map((src, imageIndex) => ({
+        src,
+        label: [
+          variant.design || `Variant ${variantIndex + 1}`,
+          variant.color,
+          `Photo ${imageIndex + 1}`,
+        ].filter(Boolean).join(" · "),
+      }))
+    ),
+  ];
+  const seen = new Set<string>();
+  return candidates.filter(({ src }) => {
+    if (!src || seen.has(src)) return false;
+    seen.add(src);
+    return true;
+  });
+}
 const designs=["Bamboo Grove","Hornbill in Bloom","Kisama Lily","Orchid","Rhododendron Bloom","Shoots","Postcard Hornbill"];
 
 export default function HornbillMerchStore() {
@@ -151,6 +175,9 @@ export default function HornbillMerchStore() {
     }catch(error:any){toast.error(error.message||"Checkout failed. Please try again.");setPaying(false);}
   }
 
+  const selectedPhotos = selected ? productPhotos(selected) : [];
+  const selectedPhotoIndex = Math.max(0, selectedPhotos.findIndex(photo => photo.src === (activeImage || selected?.image)));
+
   return (<main className="min-h-screen bg-[#edf3f5] text-[#24263b] selection:bg-[#e21d48] selection:text-white">
     <div className="fixed left-0 top-0 z-[70] h-1 w-full"><motion.div className="h-full origin-left bg-[#e21d48]" style={{scaleX:scrollYProgress}}/></div>
     <header className="relative z-20 flex items-center justify-between border-b border-[#22263a]/10 bg-[#edf3f5]/90 px-5 py-4 backdrop-blur md:px-12">
@@ -192,11 +219,11 @@ export default function HornbillMerchStore() {
         <div className="mt-8 flex gap-2 overflow-x-auto pb-2">{categories.map(c=><button key={c} onClick={()=>setCategory(c)} className={"whitespace-nowrap rounded-full px-5 py-2.5 text-xs font-bold transition "+(category===c?"bg-[#24263b] text-white":"border border-[#24263b]/15 text-[#575a6b] hover:border-[#e21d48] hover:text-[#e21d48]")}>{c}</button>)}</div>
         {category!=="All pieces"&&(categoryShowcase[category]||[]).length>=3&&<div className="mt-6 grid grid-cols-3 gap-2 md:grid-cols-6">{categoryShowcase[category].map((src,i)=><div key={src+i} className="relative aspect-[1.4] overflow-hidden rounded-xl bg-white"><Image src={src} alt={category+" showcase "+(i+1)} fill sizes="25vw" className="object-cover"/></div>)}</div>}
         {loading?<div className="grid grid-cols-2 gap-4 py-12 md:grid-cols-3 xl:grid-cols-4">{Array.from({length:8}).map((_,i)=><div key={i} className="aspect-[.8] animate-pulse rounded-3xl bg-white/70"/>)}</div>:<div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
-          {visible.map((p,i)=><motion.button key={p.sku} type="button" onClick={()=>openProduct(p)} initial={{opacity:0,y:25}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.15}} transition={{duration:.45,delay:(i%4)*.05}} whileHover={{y:-7}} className="group text-left">
+          {visible.map((p,i)=><motion.button key={p.sku} type="button" aria-label={`View ${productPhotos(p).length} photos and details for ${p.name}`} onClick={()=>openProduct(p)} initial={{opacity:0,y:25}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.15}} transition={{duration:.45,delay:(i%4)*.05}} whileHover={{y:-7}} className="group text-left">
             <div className="relative aspect-[.82] overflow-hidden rounded-2xl bg-[#dedbdd] sm:rounded-3xl">
               <Image src={(p.images||[p.image])[0]||p.image} alt={p.name} fill sizes="(max-width: 640px) 50vw, (max-width: 1200px) 33vw, 25vw" className="object-cover transition duration-700 group-hover:scale-105"/>
               <span className="absolute left-3 top-3 rounded-full bg-[#edf3f5]/90 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[.14em] backdrop-blur">{p.category}</span>
-              {((p.images||[]).length+(p.variantMockups||[]).reduce((n,row)=>n+(row.images||[]).length,0))>1&&<span className="absolute right-3 top-3 rounded-full bg-[#24263b]/80 px-2.5 py-1.5 text-[9px] font-bold text-white backdrop-blur">{(p.images||[]).length+(p.variantMockups||[]).reduce((n,row)=>n+(row.images||[]).length,0)} photos</span>}
+              {productPhotos(p).length>1&&<span className="absolute right-3 top-3 rounded-full bg-[#24263b]/85 px-2.5 py-1.5 text-[9px] font-bold text-white backdrop-blur">{productPhotos(p).length} photos · View</span>}
               {p.inventoryTracked&&<span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-[9px] font-bold">{Number(p.stockQuantity||0)>0?Number(p.stockQuantity)+" left":"Sold out"}</span>}<span className="absolute bottom-3 right-3 grid h-10 w-10 translate-y-2 place-items-center rounded-full bg-[#e21d48] text-white opacity-0 shadow-lg transition duration-300 group-hover:translate-y-0 group-hover:opacity-100"><Plus size={18}/></span>
             </div>
             <div className="px-1 pt-3 sm:px-2 sm:pt-4"><div className="flex items-start justify-between gap-2"><h3 className="font-serif text-base leading-tight sm:text-xl">{p.name}</h3><span className="shrink-0 text-sm font-bold">{money(p.price)}</span></div><p className="mt-1 text-[11px] text-[#777b8b] sm:text-xs">{p.packLabel||p.details[0]}</p></div>
@@ -216,7 +243,25 @@ export default function HornbillMerchStore() {
         <motion.div role="dialog" aria-modal="true" aria-labelledby="product-title" onClick={e=>e.stopPropagation()} initial={{y:60,opacity:0}} animate={{y:0,opacity:1}} exit={{y:50,opacity:0}} className="max-h-[94vh] w-full overflow-y-auto rounded-t-[2rem] bg-[#f8f8f4] p-5 shadow-2xl md:max-w-4xl md:rounded-[2rem] md:p-8">
           <div className="mb-5 flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-[.22em] text-[#e21d48]">{selected.category} · {selected.sku}</span><button onClick={()=>setSelected(null)} aria-label="Close product details" className="grid h-10 w-10 place-items-center rounded-full border border-[#24263b]/10"><X size={18}/></button></div>
           <div className="grid gap-6 md:grid-cols-[.9fr_1.1fr]">
-            <div><div className="relative aspect-square overflow-hidden rounded-2xl bg-[#dedbdd]"><Image src={activeImage||selected.image} alt={selected.name} fill sizes="(max-width:768px) 100vw, 45vw" className="object-cover"/></div>{variantImages(selected).length>1&&<div className="mt-3 flex gap-2 overflow-x-auto">{variantImages(selected).map((src,index)=><button type="button" key={src+index} onClick={()=>setActiveImage(src)} aria-label={"Show product image "+(index+1)} className={"relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 "+((activeImage||selected.image)===src?"border-[#e21d48]":"border-transparent")}><Image src={src} alt="" fill sizes="64px" className="object-cover"/></button>)}</div>}</div>
+            <div>
+              <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#dedbdd]">
+                <Image src={activeImage||selected.image} alt={selected.name} fill sizes="(max-width:768px) 100vw, 45vw" className="object-cover"/>
+                {selectedPhotos.length>1&&<>
+                  <button type="button" onClick={()=>setActiveImage(selectedPhotos[(selectedPhotoIndex-1+selectedPhotos.length)%selectedPhotos.length].src)} aria-label="Previous product photo" className="absolute left-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#24263b] shadow-lg"><ChevronLeft size={20}/></button>
+                  <span className="absolute bottom-3 right-3 rounded-full bg-[#24263b]/80 px-3 py-1.5 text-xs font-semibold text-white">{selectedPhotoIndex+1} / {selectedPhotos.length}</span>
+                  <button type="button" onClick={()=>setActiveImage(selectedPhotos[(selectedPhotoIndex+1)%selectedPhotos.length].src)} aria-label="Next product photo" className="absolute right-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#24263b] shadow-lg"><ChevronRight size={20}/></button>
+                </>}
+              </div>
+              {selectedPhotos.length>0&&<div className="mt-3">
+                <div className="mb-2 flex items-center justify-between gap-3 text-xs"><span className="font-bold">All product photos</span><span className="text-[#777b8b]">{selectedPhotos.length} photos · swipe or tap</span></div>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {selectedPhotos.map((photo,index)=><button type="button" key={photo.src} onClick={()=>setActiveImage(photo.src)} title={photo.label} aria-label={`Show photo ${index+1}: ${photo.label}`} className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${(activeImage||selected.image)===photo.src?"border-[#e21d48]":"border-transparent"}`}>
+                    <Image src={photo.src} alt="" fill sizes="64px" className="object-cover"/>
+                    <span className="absolute bottom-0 right-0 rounded-tl bg-[#24263b]/80 px-1 text-[9px] text-white">{index+1}</span>
+                  </button>)}
+                </div>
+              </div>}
+            </div>
             <div className="flex flex-col">
               <h2 id="product-title" className="font-serif text-4xl leading-tight">{selected.name}</h2><p className="mt-2 text-2xl font-bold">{money(selected.price)} <span className="text-xs font-medium text-[#777b8b]">incl. GST</span></p><p className="mt-4 text-sm leading-6 text-[#666a7b]">{selected.description}</p>
               <div className="mt-5 flex flex-wrap gap-2">{[selected.material,selected.gsm,selected.fitType,...(selected.details||[])].filter(Boolean).map(d=><span key={d} className="rounded-full bg-[#e9edf0] px-3 py-1.5 text-[10px] font-semibold text-[#535769]">{d}</span>)}</div>
