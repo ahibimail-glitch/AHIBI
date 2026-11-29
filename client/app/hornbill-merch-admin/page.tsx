@@ -143,18 +143,44 @@ export default function HornbillMerchManagerPage() {
     await persist(catalog.categories.filter(c=>c!==name),catalog.products);
   }
 
-  async function uploadImage(file?:File) {
-    if(!file)return;setBusy(true);setError("");setMessage("");
+  async function uploadImages(fileList?:FileList|null) {
+    const files=Array.from(fileList||[]);
+    if(!files.length)return;
+    setBusy(true);setError("");setMessage("");
+    const uploaded:string[]=[];
+    let uploadError="";
     try {
-      const form=new FormData();form.append("photo",file);
-      const response=await fetch(getApiUrl("hornbill-festival-merch/manager/upload"),{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
-      const payload=await response.json();
-      if(!response.ok||!payload?.success)throw new Error(payload?.message||"Image upload failed.");
-      const url=payload.data.url;
-      setDraft(current=>({...current,image:url,imagesText:current.imagesText?current.imagesText+", "+url:url}));
-      setMessage("Image uploaded. Save the product to publish it.");
-    } catch(e:any){setError(e.message||"Image upload failed.");}
-    finally{setBusy(false);}
+      for(const file of files) {
+        const form=new FormData();form.append("photo",file);
+        const response=await fetch(getApiUrl("hornbill-festival-merch/manager/upload"),{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
+        const payload=await response.json();
+        if(!response.ok||!payload?.success)throw new Error(payload?.message||"Image upload failed.");
+        if(payload.data?.url)uploaded.push(payload.data.url);
+      }
+    } catch(e:any) {
+      uploadError=e.message||"Image upload failed.";
+    } finally {
+      if(uploaded.length) {
+        setDraft(current=>{
+          const existing=[...new Set([current.image,...csv(current.imagesText)].filter(Boolean))];
+          const images=[...new Set([...existing,...uploaded])].slice(0,12);
+          return {...current,image:current.image||images[0]||"",imagesText:images.filter(url=>url!==(current.image||images[0])).join(", ")};
+        });
+        setMessage(uploaded.length===1?"Photo uploaded. Save the product to publish it.":uploaded.length+" photos uploaded. Save the product to publish them.");
+      }
+      if(uploadError)setError(uploadError);
+      setBusy(false);
+    }
+  }
+
+  function removeImage(url:string) {
+    const images=[...new Set([draft.image,...csv(draft.imagesText)].filter(Boolean))].filter(image=>image!==url);
+    setDraft(current=>({...current,image:images[0]||"",imagesText:images.slice(1).join(", ")}));
+  }
+
+  function setMainImage(url:string) {
+    const images=[...new Set([draft.image,...csv(draft.imagesText)].filter(Boolean))];
+    setDraft(current=>({...current,image:url,imagesText:images.filter(image=>image!==url).join(", ")}));
   }
 
   function editProduct(product:Product){setEditingSku(product.sku);setDraft(toDraft(product));setError("");setMessage("");window.scrollTo({top:0,behavior:"smooth"});}
@@ -197,9 +223,13 @@ export default function HornbillMerchManagerPage() {
           <label className="block text-xs font-bold uppercase tracking-wide">Product name<input required value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})} maxLength={120} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal normal-case tracking-normal"/></label>
           <label className="block text-xs font-bold uppercase tracking-wide">Category<select value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value})} required className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal">{catalog.categories.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
           <label className="block text-xs font-bold uppercase tracking-wide">Main image URL<input value={draft.image} onChange={e=>setDraft({...draft,image:e.target.value})} placeholder="https://…" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal normal-case tracking-normal"/></label>
-          <label className="block text-sm font-semibold">Upload product image<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>uploadImage(e.target.files?.[0])} className="mt-1 block w-full text-xs"/></label>
-          {draft.image&&<img src={draft.image} alt="Product preview" className="h-36 w-full rounded-xl bg-slate-100 object-contain"/>}
-          <label className="block text-xs font-bold uppercase tracking-wide">Additional image URLs (comma separated)<input value={draft.imagesText} onChange={e=>setDraft({...draft,imagesText:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal normal-case tracking-normal"/></label>
+          <label className="block text-sm font-semibold">Upload product photos<input type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>{void uploadImages(e.target.files);e.currentTarget.value="";}} className="mt-1 block w-full text-xs"/></label>
+          <p className="text-xs text-slate-500">Select several photos at once (up to 12 per product). The first photo is used on the store card. Shoppers can open the product to browse the full gallery.</p>
+          <label className="block text-xs font-bold uppercase tracking-wide">Photo URLs (comma separated)<input value={draft.imagesText} onChange={e=>setDraft({...draft,imagesText:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal normal-case tracking-normal"/></label>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{[...new Set([draft.image,...csv(draft.imagesText)].filter(Boolean))].map((url,index)=><div key={url} className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+            <img src={url} alt={"Product photo "+(index+1)} className="aspect-square w-full object-cover"/>
+            <div className="flex items-center justify-between gap-1 p-1.5"><button type="button" onClick={()=>setMainImage(url)} className="truncate text-[10px] font-semibold text-slate-700">{url===draft.image?"Main photo":"Set as main"}</button><button type="button" onClick={()=>removeImage(url)} aria-label={"Remove photo "+(index+1)} className="shrink-0 rounded-full px-2 text-rose-600 hover:bg-rose-50">×</button></div>
+          </div>)}</div>
           <label className="block text-xs font-bold uppercase tracking-wide">Short description<textarea value={draft.description} onChange={e=>setDraft({...draft,description:e.target.value})} rows={3} maxLength={2000} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal normal-case tracking-normal"/></label>
           <label className="block text-xs font-bold uppercase tracking-wide">Product specifications (comma separated)<textarea value={draft.detailsText} onChange={e=>setDraft({...draft,detailsText:e.target.value})} rows={2} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal normal-case tracking-normal" placeholder="180 GSM, 100% cotton, bio-washed"/></label>
           <div className="grid gap-3 sm:grid-cols-2">
