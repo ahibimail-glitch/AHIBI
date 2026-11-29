@@ -17,6 +17,37 @@ exports.getCatalog = async (req, res) => {
   res.json({ success:true, data:catalog });
 };
 
+exports.getPublicOrderTracking = async (req, res) => {
+  try {
+    const order = await MerchOrder.findOne({ _id: req.params.orderId, source: 'hornbill-festival-merch' }).lean();
+    if (!order) return fail(res, 404, 'Order not found.');
+    const data = {
+      orderId: String(order._id),
+      createdAt: order.createdAt,
+      status: order.status,
+      shippingStatus: order.shippingStatus || 'confirmed',
+      courierName: order.courierName || '',
+      awbNumber: order.awbNumber || '',
+      trackingUrl: order.trackingUrl || '',
+      shippingRemarks: order.shippingRemarks || '',
+      shippedAt: order.shippedAt || null,
+      deliveredAt: order.deliveredAt || null,
+      statusHistory: Array.isArray(order.statusHistory) ? order.statusHistory : [],
+      items: (order.items || []).map(item => ({ name: item.name, sku: item.sku, variant: item.variant || '', quantity: item.quantity || 1, image: item.image || '' })),
+      shippingAddress: {
+        city: order.shippingAddress?.city || '',
+        state: order.shippingAddress?.state || '',
+        postalCode: order.shippingAddress?.postalCode || '',
+        country: order.shippingAddress?.country || 'India',
+      },
+    };
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error('[Hornbill merch public tracking]', error.message);
+    return fail(res, 500, 'Could not load tracking details.');
+  }
+};
+
 const STOCK_RESERVATION_TTL_MS = 2 * 60 * 60 * 1000;
 
 async function releaseExpiredInventoryReservations() {
