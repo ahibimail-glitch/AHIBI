@@ -87,6 +87,14 @@ const EUPHORIA_FESTIVAL: Event = {
   slug: "euphoria-festival-2026",
 };
 
+const HORNBILL_MERCH_HERO = {
+  url: "/hornbill-merch/hornbill-festival-official-merch-2026.jpg",
+  width: 1920,
+  height: 1080,
+  href: "/hornbill-merch-store",
+  alt: "Hornbill Festival official merchandise 2026 — shop now",
+};
+
 const HELI_TAXI_2026_ID = "heli-taxi-2026";
 const HELI_TAXI_2026: Event = {
   _id: HELI_TAXI_2026_ID,
@@ -228,7 +236,13 @@ export default function EventsPage() {
   const [isLoading, setIsLoading]           = useState(true);
   const [error, setError]                   = useState<string | null>(null);
   const [isFilterOpen, setIsFilterOpen]     = useState(false);
-  const [heroImages, setHeroImages]         = useState<Array<{ url: string }>>([]);
+  const [heroImages, setHeroImages]         = useState<Array<{
+    url: string;
+    width?: number;
+    height?: number;
+    href?: string;
+    alt?: string;
+  }>>([]);
   const [loadingHero, setLoadingHero]       = useState(true);
   const [heroIdx, setHeroIdx]               = useState(0);
 
@@ -279,12 +293,15 @@ export default function EventsPage() {
             i.type === "events"
           );
           if (!imgs.length) imgs = data.data;
-          setHeroImages(imgs.map((i: any) => ({ url: i.url })));
+          setHeroImages([
+            ...imgs.map((i: any) => ({ url: i.url })),
+            HORNBILL_MERCH_HERO,
+          ]);
         } else {
-          setHeroImages([{ url: "/images/carausel1.jpg" }]);
+          setHeroImages([{ url: "/images/carausel1.jpg" }, HORNBILL_MERCH_HERO]);
         }
       } catch {
-        setHeroImages([{ url: "/images/carausel1.jpg" }]);
+        setHeroImages([{ url: "/images/carausel1.jpg" }, HORNBILL_MERCH_HERO]);
       } finally {
         setLoadingHero(false);
       }
@@ -379,7 +396,18 @@ export default function EventsPage() {
   }
 
   // ── Hero image URL ─────────────────────────────────────────────────────────
-  const heroSrc = heroImages[heroIdx]?.url || "/images/carausel1.jpg";
+  const currentHero = heroImages[heroIdx];
+  const heroSrc = currentHero?.url || "/images/carausel1.jpg";
+  const heroImage = (
+    <Image
+      src={heroSrc}
+      alt={currentHero?.alt || "Events"}
+      width={currentHero?.width || EVENTS_HERO_IMAGE_WIDTH}
+      height={currentHero?.height || EVENTS_HERO_IMAGE_HEIGHT}
+      className="w-full h-auto block"
+      priority
+    />
+  );
 
   // ── Sidebar / filter panel content (shared) ────────────────────────────────
   const FilterContent = () => (
@@ -464,15 +492,14 @@ export default function EventsPage() {
                 transition={{ duration: 0.8 }}
                 className="relative w-full"
               >
-                <Image
-                  src={heroSrc}
-                  alt="Events"
-                  width={EVENTS_HERO_IMAGE_WIDTH}
-                  height={EVENTS_HERO_IMAGE_HEIGHT}
-                  className="w-full h-auto block"
-                  priority
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none" />
+                {currentHero?.href ? (
+                  <Link href={currentHero.href} aria-label="Shop Hornbill Festival official merchandise" className="block">
+                    {heroImage}
+                  </Link>
+                ) : heroImage}
+                {!currentHero?.href && (
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none" />
+                )}
 
                 
 
