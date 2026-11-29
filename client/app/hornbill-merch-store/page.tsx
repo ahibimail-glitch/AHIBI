@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useScroll } from "framer-motion";
 import { ArrowDown, ArrowRight, Check, Minus, Plus, Search, ShoppingBag, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
@@ -43,6 +43,7 @@ export default function HornbillMerchStore() {
   const [paying,setPaying]=useState(false);
   const [paid,setPaid]=useState(false);
   const [address,setAddress]=useState<Address>({fullName:"",phone:"",addressLine1:"",addressLine2:"",city:"",state:"",postalCode:"",country:"India"});
+  const { scrollYProgress }=useScroll();
   const total=useMemo(()=>cart.reduce((s,x)=>s+x.price*x.quantity,0),[cart]);
   const itemCount=useMemo(()=>cart.reduce((s,x)=>s+x.quantity,0),[cart]);
   const visible=useMemo(()=>products.filter(p=>(category==="All pieces"||p.category===category)&&(!query||p.name.toLowerCase().includes(query.toLowerCase())||p.description.toLowerCase().includes(query.toLowerCase()))),[products,category,query]);
