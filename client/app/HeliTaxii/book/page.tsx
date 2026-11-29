@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getApiUrl } from "@/config";
 import HeliTaxiPromo from "@/components/HeliTaxiPromo";
+import Image from "next/image";
 
 const BLUE = "#0b5cab";
 
@@ -19,6 +20,15 @@ interface Passenger { name: string; phone: string; }
 
 const fmtDate = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+
+const productImage = (product: Product) => {
+  const id = product.id.toLowerCase();
+  const name = `${product.name} ${product.sector}`.toLowerCase();
+  if (product.type === "shuttle") return "/images/HeliTaxii/package-kohima.jpg";
+  if (id.includes("dzukou") || name.includes("dzukou")) return "/images/HeliTaxii/package-dzukou.jpg";
+  if (id.includes("kohima") || name.includes("kohima")) return "/images/HeliTaxii/package-kigwema.jpg";
+  return "/images/HeliTaxii/package-hornbill.jpg";
+};
 
 export default function HeliBookingPage() {
   const router = useRouter();
@@ -209,21 +219,72 @@ export default function HeliBookingPage() {
         <p className="text-gray-500 mt-1">1–10 December · Shuttle & aerial joyrides</p>
 
         {/* Product selection */}
-        <section className="mt-8 space-y-3">
-          {config?.products.map((p) => {
-            const on = p.id === productId;
-            return (
-              <button key={p.id} type="button" onClick={() => { setProductId(p.id); setSlotId(""); }}
-                className="w-full text-left rounded-2xl border bg-white shadow-sm p-4 transition"
-                style={on ? { borderColor: BLUE, boxShadow: `0 0 0 1px ${BLUE}` } : { borderColor: "#e5e7eb" }}>
-                <div className="flex items-center justify-between">
-                  <div className="font-semibold text-gray-900">{p.name}{p.sector ? ` — ${p.sector}` : ""}</div>
-                  <div className="font-bold" style={{ color: BLUE }}>₹{p.pricePerSeat.toLocaleString("en-IN")}<span className="text-xs text-gray-400 font-normal">/seat</span></div>
-                </div>
-                <div className="text-sm text-gray-500 mt-1">{p.description}</div>
-              </button>
-            );
-          })}
+        <section className="mt-8">
+          <div className="mb-4 flex items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.22em]" style={{ color: BLUE }}>Choose your experience</p>
+              <h2 className="mt-1 text-2xl font-bold text-slate-900">Your flight, your view.</h2>
+            </div>
+            <span className="hidden rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-500 shadow-sm sm:inline-flex">Official 2026 bookings</span>
+          </div>
+          <div className="grid gap-4">
+            {config?.products.map((p) => {
+              const on = p.id === productId;
+              const image = productImage(p);
+              const isShuttle = p.type === "shuttle";
+              return (
+                <button key={p.id} type="button" aria-pressed={on}
+                  onClick={() => { setProductId(p.id); setSlotId(""); }}
+                  className="group w-full overflow-hidden rounded-3xl border bg-white text-left shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  style={on ? { borderColor: BLUE, boxShadow: `0 0 0 2px ${BLUE}, 0 18px 40px rgba(11,92,171,.12)` } : { borderColor: "#e2e8f0" }}>
+                  <div className="grid sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+                    <div className="relative min-h-[190px] overflow-hidden bg-slate-100 sm:min-h-[250px]">
+                      <Image src={image} alt={`${p.name} aerial experience`} fill
+                        sizes="(max-width: 640px) 100vw, 42vw"
+                        className="object-cover transition duration-700 group-hover:scale-105" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent" />
+                      <span className="absolute bottom-4 left-4 rounded-full border border-white/30 bg-slate-950/35 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur">
+                        {isShuttle ? "Point-to-point shuttle" : "Scenic aerial joyride"}
+                      </span>
+                      {on && <span className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold shadow-md" style={{ color: BLUE }}>
+                        <span aria-hidden="true">✓</span> Selected
+                      </span>}
+                    </div>
+                    <div className="flex flex-col justify-between p-5 sm:p-6">
+                      <div>
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">{isShuttle ? "Shuttle service" : "By sky"}</p>
+                            <h3 className="mt-1 text-xl font-bold leading-tight text-slate-900">{p.name}</h3>
+                            {p.sector && <p className="mt-1 text-sm font-medium text-slate-600">{p.sector}</p>}
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <p className="text-2xl font-extrabold tracking-tight" style={{ color: BLUE }}>₹{p.pricePerSeat.toLocaleString("en-IN")}</p>
+                            <p className="text-xs text-slate-500">{isShuttle ? "per seat · one way" : "per seat · per ride"}</p>
+                          </div>
+                        </div>
+                        <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-600">{p.description}</p>
+                        <p className="mt-1 text-xs font-medium text-emerald-700">Inclusive of GST</p>
+                      </div>
+                      <div className="mt-5 border-t border-slate-100 pt-4">
+                        <div className="mb-2 flex items-center justify-between gap-3">
+                          <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Daily schedule & seats</p>
+                          {!isShuttle && <p className="text-[11px] text-slate-400">No landing · aerial view</p>}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {p.slots.map((s) => (
+                            <span key={s.id} className="inline-flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+                              <span>{s.label}</span><span className="text-slate-400">·</span><span>{s.capacity} seats</span>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </section>
 
         {product && (
