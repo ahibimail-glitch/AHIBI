@@ -8,6 +8,7 @@ const PaymentTransaction = require('../models/PaymentTransaction');
 const User = require('../models/User');
 const inventory = require('../services/nuscHomeMatchInventoryService');
 const NuscHomeMatchInventory = require('../models/NuscHomeMatchInventory');
+const NUSC_INVENTORY_KEY = 'nusc-il-2026-27';
 const paymentFulfillmentAlertService = require('../services/paymentFulfillmentAlertService');
 const SEASON_PASS_OPTIONS = inventory.SEASON_PASS_OPTIONS;
 
@@ -2283,7 +2284,7 @@ async function seedTestFixtures(req, res) {
 // Fails open: a read error never blocks sales.
 async function isSalesPaused() {
   try {
-    const inv = await NuscHomeMatchInventory.findOne({}).select('ticketSalesPaused').lean();
+    const inv = await NuscHomeMatchInventory.findOne({ key: NUSC_INVENTORY_KEY }).select('ticketSalesPaused').lean();
     return !!(inv && inv.ticketSalesPaused);
   } catch (e) {
     console.error('[NUSC] isSalesPaused read failed:', e && e.message);
@@ -2293,7 +2294,7 @@ async function isSalesPaused() {
 
 async function getPausedCategories() {
   try {
-    const inv = await NuscHomeMatchInventory.findOne({}).select('pausedCategories').lean();
+    const inv = await NuscHomeMatchInventory.findOne({ key: NUSC_INVENTORY_KEY }).select('pausedCategories').lean();
     return (inv && Array.isArray(inv.pausedCategories)) ? inv.pausedCategories : [];
   } catch (e) {
     console.error('[NUSC] getPausedCategories read failed:', e && e.message);
@@ -2303,7 +2304,7 @@ async function getPausedCategories() {
 
 async function getSalesPaused(req, res) {
   try {
-    const inv = await NuscHomeMatchInventory.findOne({}).select('ticketSalesPaused pausedCategories').lean();
+    const inv = await NuscHomeMatchInventory.findOne({ key: NUSC_INVENTORY_KEY }).select('ticketSalesPaused pausedCategories').lean();
     return res.json({ success: true, data: { paused: !!(inv && inv.ticketSalesPaused), pausedCategories: (inv && inv.pausedCategories) || [] } });
   } catch (e) {
     return res.status(500).json({ success: false, message: 'Could not read ticket sales status.' });
@@ -2316,7 +2317,7 @@ async function setSalesPaused(req, res) {
     if (typeof (req.body && req.body.paused) === 'boolean') set.ticketSalesPaused = req.body.paused;
     if (Array.isArray(req.body && req.body.pausedCategories)) set.pausedCategories = req.body.pausedCategories.map((x) => String(x));
     if (Object.keys(set).length === 0) return res.status(400).json({ success: false, message: 'Nothing to update.' });
-    const inv = await NuscHomeMatchInventory.findOneAndUpdate({}, { $set: set }, { new: true }).select('ticketSalesPaused pausedCategories');
+    const inv = await NuscHomeMatchInventory.findOneAndUpdate({ key: NUSC_INVENTORY_KEY }, { $set: set }, { new: true }).select('ticketSalesPaused pausedCategories');
     if (!inv) return res.status(404).json({ success: false, message: 'NUSC inventory is not initialised yet.' });
     return res.json({ success: true, message: 'Updated.', data: { paused: !!inv.ticketSalesPaused, pausedCategories: inv.pausedCategories || [] } });
   } catch (e) {
