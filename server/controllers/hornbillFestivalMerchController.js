@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const Razorpay = require('razorpay');
 const MerchOrder = require('../models/ArtistMerch');
-const { getCatalog } = require('../services/hornbillFestivalMerchCatalog');
+const { getCatalog, reserveInventory, releaseInventory } = require('../services/hornbillFestivalMerchCatalog');
 
 let razorpayClient;
 function razorpay() {
@@ -17,8 +17,30 @@ exports.getCatalog = async (req, res) => {
   res.json({ success:true, data:catalog });
 };
 
+const STOCK_RESERVATION_TTL_MS = 2 * 60 * 60 * 1000;
+
+async function releaseExpiredInventoryReservations() {
+  const expired = await MerchOrder.find({
+    source: 'hornbill-festival-merch',
+    status: { $in: ['created', 'pending'] },
+    'metadata.stockReservation.status': 'reserved',
+    'metadata.stockReservation.expiresAt': { $lte: new Date() },
+  }).select('_id metadata').limit(100).lean();
+  for (const order of expired) {
+    const reservation = order.metadata?.stockReservation;
+    if (!Array.isArray(reservation?.lines) || !reservation.lines.length) continue;
+    const claimed = await MerchOrder.updateOne(
+      { _id: order._id, 'metadata.stockReservation.status': 'reserved' },
+      { $set: { 'metadata.stockReservation.status': 'released', 'metadata.stockReservation.releasedAt': new Date() } }
+    );
+    if (claimed.modifiedCount) await releaseInventory(reservation.lines);
+  }
+}
+
 exports.createOrder = async (req, res) => {
+  let reservedLines = [];
   try {
+    await releaseExpiredInventoryReservations();
     const { items = [], shippingAddress = {} } = req.body || {};
     if (!Array.isArray(items) || !items.length || items.length > 30) return fail(res, 400, 'Add at least one item to your bag.');
     const address = {
@@ -28,13 +50,14 @@ exports.createOrder = async (req, res) => {
       postalCode: clean(shippingAddress.postalCode), country: clean(shippingAddress.country) || 'India',
       email: clean(req.user?.email)
     };
-    if (!address.fullName || !/^\+?[0-9]{10,15}$/.test(address.phone) || !address.addressLine1 || !address.city || !address.state || !address.postalCode || address.country.toLowerCase() !== 'india') return fail(res, 400, 'Enter a complete Indian delivery address and valid phone number.');
+    if (!address.fullName || !/^\\+?[0-9]{10,15}$/.test(address.phone) || !address.addressLine1 || !address.city || !address.state || !address.postalCode || address.country.toLowerCase() !== 'india') return fail(res, 400, 'Enter a complete Indian delivery address and valid phone number.');
 
     const catalog = await getCatalog();
     const products = catalog.products;
     let subtotal = 0;
     const snapshots = [];
     const metadataItems = [];
+    const stockBySku = new Map();
     for (const line of items) {
       const product = products.find(entry => entry.sku === clean(line.sku));
       const quantity = Number(line.quantity);
@@ -42,28 +65,48 @@ exports.createOrder = async (req, res) => {
       const design = clean(line.design);
       const color = clean(line.color);
       const size = clean(line.size);
-      if (product.designs?.length && !product.designs.includes(design)) return fail(res, 400, 'Choose a valid product design.');
+      const unitMode = line.unitMode === 'pack' && product.bundlePricing?.enabled ? 'pack' : 'single';
+      if (product.designs?.length && !product.designs.includes(design) && !line.designMix) return fail(res, 400, 'Choose a valid product design.');
       if (product.colors?.length && !product.colors.includes(color)) return fail(res, 400, 'Choose a valid product colour.');
       if (product.sizes?.length && !product.sizes.includes(size)) return fail(res, 400, 'Choose a valid size.');
       let selection = '';
-      if (product.packSize) {
+      const requiredMixSize = unitMode === 'pack' ? Number(product.bundlePricing.packSize) : (product.packSize || 0);
+      if (requiredMixSize) {
         const mix = line.designMix && typeof line.designMix === 'object' ? line.designMix : {};
-        const valid = Object.entries(mix).every(([key, count]) => product.designs.includes(key) && Number.isInteger(Number(count)) && Number(count) >= 0);
+        const valid = Object.entries(mix).every(([key, count]) => product.designs?.includes(key) && Number.isInteger(Number(count)) && Number(count) >= 0);
         const total = Object.values(mix).reduce((sum, count) => sum + Number(count || 0), 0);
-        if (!valid || total !== product.packSize) return fail(res, 400, 'Choose exactly ' + product.packSize + ' designs for each pack.');
+        if (product.designs?.length && (!valid || total !== requiredMixSize)) return fail(res, 400, 'Choose exactly ' + requiredMixSize + ' designs for this pack.');
         selection = Object.entries(mix).filter(([, count]) => Number(count) > 0).map(([key, count]) => key + ' × ' + count).join(', ');
       }
-      const variant = [design, color, size, selection].filter(Boolean).join(' · ');
-      subtotal += product.price * quantity;
-      snapshots.push({ itemId:product.sku, name:product.name, sku:product.sku, variant, quantity, price:product.price, taxRate:0, image:product.image });
-      metadataItems.push({ sku:product.sku, design, color, size, designMix:line.designMix || null, quantity });
+      const unitPrice = unitMode === 'pack' ? Number(product.bundlePricing.packPrice) : Number(product.price);
+      if (!Number.isSafeInteger(unitPrice) || unitPrice < 1) return fail(res, 400, 'This product has an invalid price.');
+      const variant = [unitMode === 'pack' ? 'Pack of ' + product.bundlePricing.packSize : '', design, color, size, selection].filter(Boolean).join(' · ');
+      subtotal += unitPrice * quantity;
+      const stockUnits = quantity * (unitMode === 'pack' ? Number(product.bundlePricing.packSize) : (Number(product.packSize) || 1));
+      if (product.inventoryTracked) stockBySku.set(product.sku, (stockBySku.get(product.sku) || 0) + stockUnits);
+      snapshots.push({ itemId:product.sku, name:product.name, sku:product.sku, variant, quantity, price:unitPrice, taxRate:0, image:product.image });
+      metadataItems.push({ sku:product.sku, design, color, size, designMix:line.designMix || null, unitMode, quantity, unitPrice });
+    }
+    for (const [sku, required] of stockBySku.entries()) {
+      const product = products.find((entry) => entry.sku === sku);
+      if (Number(product?.stockQuantity) < required) return fail(res, 409, 'There is not enough stock available for ' + (product?.name || sku) + '.');
+      reservedLines.push({ sku, quantity: required, inventoryTracked: true });
     }
     if (!Number.isFinite(subtotal) || subtotal < 1) return fail(res, 400, 'The order total is invalid.');
+    const inventoryResult = await reserveInventory(reservedLines);
+    if (!inventoryResult.success) {
+      reservedLines = [];
+      return fail(res, 409, 'Stock changed while you were checking out. Please refresh your bag and try again.');
+    }
+    reservedLines = inventoryResult.reserved;
     const order = new MerchOrder({
       sessionId:crypto.randomUUID(), user:req.user._id, items:snapshots, currency:'INR',
       subtotal, tax:0, shipping:0, total:subtotal, shippingAddress:address,
       status:'created', source:'hornbill-festival-merch',
-      metadata:{ catalogVersion:2, selections:metadataItems, pricesIncludeGst:true, freeShippingIndia:true },
+      metadata:{
+        catalogVersion:3, selections:metadataItems, pricesIncludeGst:true, freeShippingIndia:true,
+        stockReservation: reservedLines.length ? { status:'reserved', lines:reservedLines, expiresAt:new Date(Date.now()+STOCK_RESERVATION_TTL_MS) } : null,
+      },
       payment:{ amount:subtotal * 100, currency:'INR', status:'created', gateway:'razorpay' }
     });
     const gatewayOrder = await razorpay().orders.create({
@@ -72,9 +115,12 @@ exports.createOrder = async (req, res) => {
     });
     order.payment.gatewayOrderId = gatewayOrder.id;
     await order.save();
-    res.status(201).json({ success:true, data:{ orderId:String(order._id), razorpayOrderId:gatewayOrder.id, amount:gatewayOrder.amount, currency:gatewayOrder.currency, keyId:process.env.RAZORPAY_KEY_ID } });
+    return res.status(201).json({ success:true, data:{ orderId:String(order._id), razorpayOrderId:gatewayOrder.id, amount:gatewayOrder.amount, currency:gatewayOrder.currency, keyId:process.env.RAZORPAY_KEY_ID } });
   } catch (error) {
+    if (reservedLines.length) {
+      try { await releaseInventory(reservedLines); } catch (releaseError) { console.error('[Hornbill merch stock rollback failed]', releaseError.message); }
+    }
     console.error('[Hornbill Festival Merch] create order failed:', error.message);
-    res.status(500).json({ success:false, message:'Could not start checkout. Please try again.' });
+    return res.status(500).json({ success:false, message:'Could not start checkout. Please try again.' });
   }
 };
