@@ -1,7 +1,8 @@
 "use client";
 
 import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { getApiUrl } from "@/config";
+
+const merchApiUrl=(path:string)=>"/api/hornbill-festival-merch/"+path;
 
 type Product = {
   id:string; sku:string; name:string; category:string; price:number; image:string; images?:string[];
@@ -51,7 +52,7 @@ export default function HornbillMerchManagerPage() {
   async function loadCatalog(currentToken:string) {
     setError("");
     try {
-      const response=await fetch(getApiUrl("hornbill-festival-merch/manager/catalog"),{headers:{Authorization:"Bearer "+currentToken}});
+      const response=await fetch(merchApiUrl("manager/catalog"),{headers:{Authorization:"Bearer "+currentToken}});
       const payload=await response.json();
       if(!response.ok||!payload?.success)throw new Error(payload?.message||"Could not load the merch catalogue.");
       setCatalog({categories:payload.data.categories||[],products:payload.data.products||[]});
@@ -67,7 +68,7 @@ export default function HornbillMerchManagerPage() {
   async function signIn(e:FormEvent) {
     e.preventDefault();setBusy(true);setError("");
     try {
-      const response=await fetch(getApiUrl("hornbill-festival-merch/manager/login"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
+      const response=await fetch(merchApiUrl("manager/login"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
       const payload=await response.json();
       if(!response.ok||!payload?.success)throw new Error(payload?.message||"Sign-in failed.");
       sessionStorage.setItem("hornbill_merch_manager_token",payload.data.token);
@@ -79,7 +80,7 @@ export default function HornbillMerchManagerPage() {
   async function persist(nextCategories:string[],nextProducts:Product[]) {
     setBusy(true);setError("");setMessage("");
     try {
-      const response=await fetch(getApiUrl("hornbill-festival-merch/manager/catalog"),{
+      const response=await fetch(merchApiUrl("manager/catalog"),{
         method:"PUT",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
         body:JSON.stringify({categories:nextCategories,products:nextProducts}),
       });
@@ -152,7 +153,7 @@ export default function HornbillMerchManagerPage() {
     try {
       for(const file of files) {
         const form=new FormData();form.append("photo",file);
-        const response=await fetch(getApiUrl("hornbill-festival-merch/manager/upload"),{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
+        const response=await fetch(merchApiUrl("manager/upload"),{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
         const payload=await response.json();
         if(!response.ok||!payload?.success)throw new Error(payload?.message||"Image upload failed.");
         if(payload.data?.url)uploaded.push(payload.data.url);
