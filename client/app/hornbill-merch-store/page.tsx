@@ -49,7 +49,40 @@ export default function HornbillMerchStore() {
   const itemCount=useMemo(()=>cart.reduce((s,x)=>s+x.quantity,0),[cart]);
   const visible=useMemo(()=>products.filter(p=>(category==="All pieces"||p.category===category)&&(!query||p.name.toLowerCase().includes(query.toLowerCase())||p.description.toLowerCase().includes(query.toLowerCase()))),[products,category,query]);
 
-  useEffect(()=>{ let cancelled=false; (async()=>{ try{const response=await fetch("/api/hornbill-festival-merch/catalog"); if(!response.ok)throw new Error("catalog API unavailable"); const payload=await response.json(); if(!payload?.success||!Array.isArray(payload?.data?.products))throw new Error("invalid catalog response"); if(!cancelled){setProducts(payload.data.products);setCategories(["All pieces",...(payload.data.categories||[])]);setCategoryShowcase(payload.data.categoryShowcase||{});}}catch{try{const fallback=await fetch("/hornbill-merch/catalog.json"); if(!fallback.ok)throw new Error("catalog file unavailable"); const payload=await fallback.json(); if(!cancelled){setProducts(payload.products||[]);setCategories(["All pieces",...new Set((payload.products||[]).map((p:Product)=>p.category))] as string[]);setCategoryShowcase(payload.categoryShowcase||{});}}catch{if(!cancelled)toast.error("The collection could not load. Please refresh.");}}finally{if(!cancelled)setLoading(false);}})(); return()=>{cancelled=true;}; },[]);
+  useEffect(() => {
+    let cancelled = false;
+    const loadCatalog = async () => {
+      try {
+        const response = await fetch("/api/hornbill-festival-merch/catalog");
+        if (!response.ok) throw new Error("catalog API unavailable");
+        const payload = await response.json();
+        if (!payload?.success || !Array.isArray(payload?.data?.products)) throw new Error("invalid catalog response");
+        if (!cancelled) {
+          setProducts(payload.data.products);
+          setCategories(["All pieces", ...(payload.data.categories || [])]);
+          setCategoryShowcase(payload.data.categoryShowcase || {});
+        }
+      } catch {
+        try {
+          const fallback = await fetch("/hornbill-merch/catalog.json");
+          if (!fallback.ok) throw new Error("catalog file unavailable");
+          const payload = await fallback.json();
+          if (!cancelled) {
+            const fallbackProducts: Product[] = payload.products || [];
+            setProducts(fallbackProducts);
+            setCategories(["All pieces", ...Array.from(new Set(fallbackProducts.map((product) => product.category)))]);
+            setCategoryShowcase(payload.categoryShowcase || {});
+          }
+        } catch {
+          if (!cancelled) toast.error("The collection could not load. Please refresh.");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void loadCatalog();
+    return () => { cancelled = true; };
+  }, []);
   useEffect(()=>{ try{ const saved=localStorage.getItem("hornbillFestivalMerchCart"); if(saved)setCart(JSON.parse(saved)); }catch{} finally{setCartReady(true);} },[]);
   useEffect(()=>{ if(!cartReady)return; try{localStorage.setItem("hornbillFestivalMerchCart",JSON.stringify(cart));}catch{} },[cart,cartReady]);
   useEffect(()=>{ if(user?.name)setAddress(a=>({...a,fullName:a.fullName||user.name||"",phone:a.phone||user.phone||""})); },[user]);
@@ -119,7 +152,7 @@ export default function HornbillMerchStore() {
     }catch(error:any){toast.error(error.message||"Checkout failed. Please try again.");setPaying(false);}
   }
 
-  return <main className="min-h-screen bg-[#edf3f5] text-[#24263b] selection:bg-[#e21d48] selection:text-white">
+  return (<main className="min-h-screen bg-[#edf3f5] text-[#24263b] selection:bg-[#e21d48] selection:text-white">
     <div className="fixed left-0 top-0 z-[70] h-1 w-full"><motion.div className="h-full origin-left bg-[#e21d48]" style={{scaleX:scrollYProgress}}/></div>
     <header className="relative z-20 flex items-center justify-between border-b border-[#22263a]/10 bg-[#edf3f5]/90 px-5 py-4 backdrop-blur md:px-12">
       <a href="/" className="flex items-center gap-3"><span className="text-2xl font-black tracking-tight">A<span className="text-[#e21d48]">H</span>IBI</span><span className="hidden border-l border-[#24263b]/20 pl-3 text-[10px] font-bold uppercase tracking-[.24em] sm:block">Hornbill Festival<br/>Official Merch 2026</span></a>
@@ -220,5 +253,5 @@ export default function HornbillMerchStore() {
         </motion.aside>
       </motion.div>}
     </AnimatePresence>
-  </main>;
+  </main>);
 }
