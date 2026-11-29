@@ -152,5 +152,78 @@ export default function HornbillMerchStore() {
     }catch(error:any){toast.error(error.message||"Checkout failed. Please try again.");setPaying(false);}
   }
 
-  return <main />;
+  return (<main className="min-h-screen bg-[#edf3f5] text-[#24263b] selection:bg-[#e21d48] selection:text-white">
+    <div className="fixed left-0 top-0 z-[70] h-1 w-full"><motion.div className="h-full origin-left bg-[#e21d48]" style={{scaleX:scrollYProgress}}/></div>
+    <header className="relative z-20 flex items-center justify-between border-b border-[#22263a]/10 bg-[#edf3f5]/90 px-5 py-4 backdrop-blur md:px-12">
+      <a href="/" className="flex items-center gap-3"><span className="text-2xl font-black tracking-tight">A<span className="text-[#e21d48]">H</span>IBI</span><span className="hidden border-l border-[#24263b]/20 pl-3 text-[10px] font-bold uppercase tracking-[.24em] sm:block">Hornbill Festival<br/>Official Merch 2026</span></a>
+      <nav className="hidden gap-8 text-xs font-bold uppercase tracking-[.16em] md:flex"><a href="#collection" className="hover:text-[#e21d48]">Collection</a><a href="#story" className="hover:text-[#e21d48]">The story</a><a href="#shipping" className="hover:text-[#e21d48]">Shipping</a></nav>
+      <button onClick={()=>{setPaid(false);setCartOpen(true);}} className="relative flex items-center gap-2 rounded-full bg-[#24263b] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#e21d48]"><ShoppingBag size={17}/> Bag <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs">{itemCount}</span></button>
+    </header>
+
+    <section className="relative min-h-[82vh] overflow-hidden px-5 pb-16 pt-14 md:min-h-[88vh] md:px-12 md:pt-20">
+      <motion.div style={{y:heroY}} className="absolute inset-0 opacity-35">
+        <div className="absolute -right-20 top-20 h-[45vw] w-[45vw] rounded-full bg-[#cbd8ea] blur-3xl"/>
+        <div className="absolute -left-24 bottom-0 h-[36vw] w-[36vw] rounded-full bg-[#edc9cb] blur-3xl"/>
+      </motion.div>
+      <div className="relative mx-auto grid max-w-7xl items-center gap-10 md:grid-cols-[.82fr_1.18fr]">
+        <div className="relative z-10">
+          <motion.p initial={{opacity:0,y:16}} animate={{opacity:1,y:0}} transition={{duration:.55}} className="mb-5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.32em] text-[#e21d48]"><Sparkles size={14}/> A little piece of Kisama</motion.p>
+          <motion.h1 initial={{opacity:0,y:24}} animate={{opacity:1,y:0}} transition={{duration:.7,delay:.08}} className="max-w-xl font-serif text-6xl leading-[.93] tracking-[-.055em] md:text-8xl">Take the<br/><span className="italic text-[#e21d48]">festival</span><br/>with you.</motion.h1>
+          <motion.p initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} transition={{duration:.65,delay:.2}} className="mt-7 max-w-md text-base leading-7 text-[#55596d] md:text-lg">Wear the colours. Keep the memories. Explore the official Hornbill Festival collection, made for the days that stay with you.</motion.p>
+          <motion.a initial={{opacity:0}} animate={{opacity:1}} transition={{delay:.45}} href="#collection" className="mt-9 inline-flex items-center gap-3 rounded-full bg-[#e21d48] px-7 py-4 text-sm font-bold uppercase tracking-[.12em] text-white shadow-[0_14px_35px_rgba(226,29,72,.24)] transition hover:-translate-y-1 hover:bg-[#c5163c]">Explore the collection <ArrowDown size={17}/></motion.a>
+          <p className="mt-8 text-xs font-semibold uppercase tracking-[.16em] text-[#777b8d]">Prices include GST <span className="mx-2 text-[#e21d48]">•</span> Free delivery across India</p>
+        </div>
+        <motion.div initial={{opacity:0,scale:.95,rotate:1}} animate={{opacity:1,scale:1,rotate:0}} transition={{duration:.8,ease:"easeOut"}} className="relative mx-auto w-full max-w-2xl">
+          <div className="absolute -left-4 top-1/4 z-10 rounded-full bg-white px-4 py-2 text-[10px] font-bold uppercase tracking-[.2em] shadow-lg md:-left-7">Festival keepsakes</div>
+          <motion.div animate={{y:[0,-12,0],rotate:[0,.5,0]}} transition={{duration:7,repeat:Infinity,ease:"easeInOut"}} className="relative aspect-[1/1] overflow-hidden rounded-[2rem] bg-[#d9d6d7] shadow-2xl">
+            <Image src="/hornbill-merch/HBF-RNT.jpg" alt="Hornbill Festival official merchandise" fill priority className="object-cover"/>
+            <div className="absolute inset-0 bg-gradient-to-t from-[#151727]/45 via-transparent to-transparent"/>
+            <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between text-white md:bottom-8 md:left-8"><div><span className="text-[10px] font-bold uppercase tracking-[.22em]">Official collection</span><p className="mt-1 font-serif text-3xl italic md:text-4xl">2026 · Nagaland</p></div><span className="grid h-12 w-12 place-items-center rounded-full border border-white/50 backdrop-blur"><ArrowRight/></span></div>
+          </motion.div>
+          <motion.div animate={{rotate:[-8,-4,-8],y:[0,7,0]}} transition={{duration:8,repeat:Infinity,ease:"easeInOut"}} className="absolute -bottom-5 -left-4 hidden w-36 overflow-hidden rounded-2xl border-4 border-[#edf3f5] shadow-xl sm:block md:-left-10 md:w-48"><div className="relative aspect-[4/3]"><Image src="/hornbill-merch/HBF-MUG.jpg" alt="Hornbill Festival ceramic mug" fill className="object-cover"/></div></motion.div>
+          <div className="absolute -right-3 top-12 -z-10 h-24 w-24 rounded-full border border-[#e21d48]/35 md:-right-8 md:h-32 md:w-32"/>
+        </motion.div>
+      </div>
+      <div className="relative mx-auto mt-20 flex max-w-7xl items-center gap-4 border-t border-[#24263b]/15 pt-5 text-[10px] font-bold uppercase tracking-[.2em] text-[#74788a]"><span>Designed in the spirit of Nagaland</span><span className="h-px flex-1 bg-[#24263b]/15"/><span>01 / 10</span></div>
+    </section>
+
+    {products.some(p=>p.featured)&&<section className="px-5 py-14 md:px-12 md:py-20"><div className="mx-auto max-w-7xl"><p className="text-[10px] font-bold uppercase tracking-[.3em] text-[#e21d48]">Selected for you</p><h2 className="mt-2 font-serif text-4xl md:text-5xl">Festival favourites.</h2><div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">{products.filter(p=>p.featured).slice(0,4).map(p=><button key={p.sku} onClick={()=>openProduct(p)} className="group text-left"><div className="relative aspect-square overflow-hidden rounded-2xl bg-white"><Image src={p.image} alt={p.name} fill sizes="(max-width:768px) 50vw,25vw" className="object-cover transition duration-500 group-hover:scale-105"/></div><div className="mt-2 flex justify-between gap-2"><span className="font-serif">{p.name}</span><b className="text-sm">{money(p.price)}</b></div></button>)}</div></div></section>}
+
+    <section id="story" className="overflow-hidden bg-[#25283d] px-5 py-20 text-[#f5f4ef] md:px-12 md:py-28">
+      <motion.div initial={{opacity:0,y:30}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.4}} transition={{duration:.7}} className="mx-auto grid max-w-7xl gap-8 md:grid-cols-[.7fr_1.3fr] md:items-end">
+        <p className="text-xs font-bold uppercase tracking-[.25em] text-[#ee6680]">Keepsakes of Kisama</p>
+        <h2 className="max-w-4xl font-serif text-4xl leading-tight tracking-[-.03em] md:text-6xl">Every piece carries a little colour, craft and <i className="text-[#f0b74c]">festival spirit.</i></h2>
+      </motion.div>
+      <div className="mx-auto mt-12 flex max-w-7xl gap-2 overflow-hidden border-t border-white/15 pt-4 text-[9px] font-semibold uppercase tracking-[.24em] text-white/55"><span>Rhododendron</span><span>✳</span><span>Hornbill</span><span>✳</span><span>Bamboo</span><span>✳</span><span>Orchid</span><span>✳</span><span>Made for memories</span></div>
+    </section>
+
+    <section id="collection" className="px-5 py-20 md:px-12 md:py-28">
+      <div className="mx-auto max-w-7xl">
+        <div className="flex flex-col justify-between gap-7 md:flex-row md:items-end">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.3em] text-[#e21d48]">The collection</p><h2 className="mt-3 font-serif text-5xl tracking-[-.04em] md:text-7xl">Find your piece.</h2></div>
+          <div className="relative w-full md:max-w-xs"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#85899a]" size={16}/><input aria-label="Search merchandise" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search the collection" className="w-full rounded-full border border-[#24263b]/15 bg-white/70 py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[#e21d48]"/></div>
+        </div>
+        <div className="mt-8 flex gap-2 overflow-x-auto pb-2">{categories.map(c=><button key={c} onClick={()=>setCategory(c)} className={"whitespace-nowrap rounded-full px-5 py-2.5 text-xs font-bold transition "+(category===c?"bg-[#24263b] text-white":"border border-[#24263b]/15 text-[#575a6b] hover:border-[#e21d48] hover:text-[#e21d48]")}>{c}</button>)}</div>
+        {category!=="All pieces"&&(categoryShowcase[category]||[]).length>=3&&<div className="mt-6 grid grid-cols-3 gap-2 md:grid-cols-6">{categoryShowcase[category].map((src,i)=><div key={src+i} className="relative aspect-[1.4] overflow-hidden rounded-xl bg-white"><Image src={src} alt={category+" showcase "+(i+1)} fill sizes="25vw" className="object-cover"/></div>)}</div>}
+        {loading?<div className="grid grid-cols-2 gap-4 py-12 md:grid-cols-3 xl:grid-cols-4">{Array.from({length:8}).map((_,i)=><div key={i} className="aspect-[.8] animate-pulse rounded-3xl bg-white/70"/>)}</div>:<div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
+          {visible.map((p,i)=><motion.button key={p.sku} type="button" onClick={()=>openProduct(p)} initial={{opacity:0,y:25}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.15}} transition={{duration:.45,delay:(i%4)*.05}} whileHover={{y:-7}} className="group text-left">
+            <div className="relative aspect-[.82] overflow-hidden rounded-2xl bg-[#dedbdd] sm:rounded-3xl">
+              <Image src={(p.images||[p.image])[0]||p.image} alt={p.name} fill sizes="(max-width: 640px) 50vw, (max-width: 1200px) 33vw, 25vw" className="object-cover transition duration-700 group-hover:scale-105"/>
+              <span className="absolute left-3 top-3 rounded-full bg-[#edf3f5]/90 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[.14em] backdrop-blur">{p.category}</span>
+              {((p.images||[]).length+(p.variantMockups||[]).reduce((n,row)=>n+(row.images||[]).length,0))>1&&<span className="absolute right-3 top-3 rounded-full bg-[#24263b]/80 px-2.5 py-1.5 text-[9px] font-bold text-white backdrop-blur">{(p.images||[]).length+(p.variantMockups||[]).reduce((n,row)=>n+(row.images||[]).length,0)} photos</span>}
+              {p.inventoryTracked&&<span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-[9px] font-bold">{Number(p.stockQuantity||0)>0?Number(p.stockQuantity)+" left":"Sold out"}</span>}<span className="absolute bottom-3 right-3 grid h-10 w-10 translate-y-2 place-items-center rounded-full bg-[#e21d48] text-white opacity-0 shadow-lg transition duration-300 group-hover:translate-y-0 group-hover:opacity-100"><Plus size={18}/></span>
+            </div>
+            <div className="px-1 pt-3 sm:px-2 sm:pt-4"><div className="flex items-start justify-between gap-2"><h3 className="font-serif text-base leading-tight sm:text-xl">{p.name}</h3><span className="shrink-0 text-sm font-bold">{money(p.price)}</span></div><p className="mt-1 text-[11px] text-[#777b8b] sm:text-xs">{p.packLabel||p.details[0]}</p></div>
+          </motion.button>)}
+        </div>}
+        {!loading&&!visible.length&&<p className="py-16 text-center text-sm text-[#777b8b]">No pieces match that search.</p>}
+      </div>
+    </section>
+
+    <section id="shipping" className="mx-5 mb-20 rounded-[2rem] bg-[#e21d48] px-6 py-10 text-white md:mx-12 md:mb-28 md:px-12 md:py-14">
+      <div className="mx-auto flex max-w-7xl flex-col justify-between gap-7 md:flex-row md:items-center"><div><p className="text-[10px] font-bold uppercase tracking-[.27em] text-white/70">Made easy</p><h2 className="mt-2 font-serif text-4xl md:text-5xl">The festival comes to you.</h2><p className="mt-3 text-sm text-white/80">GST is included in every listed price. Shipping is on us across India.</p></div><button onClick={()=>setCartOpen(true)} className="flex w-fit items-center gap-3 rounded-full bg-white px-6 py-3.5 text-sm font-bold text-[#24263b] transition hover:-translate-y-1">Open your bag <ArrowRight size={17}/></button></div>
+    </section>
+    <footer className="flex flex-col justify-between gap-4 border-t border-[#24263b]/10 px-5 py-8 text-xs text-[#777b8b] md:flex-row md:px-12"><span>© 2026 AHIBI · Official Hornbill Festival Merchandise</span><span>Made for festival memories, wherever you are.</span></footer>
+
+  </main>);
 }
