@@ -285,7 +285,7 @@ exports.uploadImage = async (req, res) => {
     const result = await uploadPhoto(req.file, 'ahibi/hornbill-merch/products', {
       context: { description: 'Hornbill Festival merch product image' },
     });
-    return res.status(201).json({ success: true, data: { url: result.secure_url, publicId: result.public_id } });
+    return res.status(201).json({ success: true, data: { url: result.url, publicId: result.public_id } });
   } catch (error) {
     console.error('[Hornbill merch image upload]', error.message);
     return fail(res, 500, 'Image upload failed. Please try again.');
