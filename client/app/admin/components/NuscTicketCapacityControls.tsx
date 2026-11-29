@@ -63,6 +63,7 @@ export default function NuscTicketCapacityControls() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [paused, setPaused] = useState<boolean | null>(null);
   const [pauseBusy, setPauseBusy] = useState(false);
+  const [pausedCategories, setPausedCategories] = useState<string[]>([]);
 
   const token = useMemo(() => (
     typeof window === "undefined" ? "" : localStorage.getItem("admin_token") || ""
@@ -103,7 +104,7 @@ export default function NuscTicketCapacityControls() {
         cache: "no-store",
       });
       const body = await response.json().catch(() => ({}));
-      if (response.ok) setPaused(!!body?.data?.paused);
+      if (response.ok) { setPaused(!!body?.data?.paused); setPausedCategories(Array.isArray(body?.data?.pausedCategories) ? body.data.pausedCategories : []); }
     } catch {
       /* ignore — pause status is best-effort */
     }
@@ -128,6 +129,38 @@ export default function NuscTicketCapacityControls() {
       toast.success(body.message || (next ? "Ticket sales paused." : "Ticket sales resumed."));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update ticket sales.");
+    } finally {
+      setPauseBusy(false);
+    }
+  };
+
+  const categories = useMemo(() => {
+    if (!overview) return [] as string[];
+    const set = new Set<string>();
+    (overview.fixtures || []).forEach((fixture) => (fixture.capacities || []).forEach((row) => { if (row.ticketType) set.add(row.ticketType); }));
+    set.add("General Pass");
+    (overview.seasonPasses || []).forEach((row) => { if (row.ticketType) set.add(row.ticketType); });
+    return Array.from(set);
+  }, [overview]);
+
+  const toggleCategory = async (category: string) => {
+    const next = pausedCategories.includes(category)
+      ? pausedCategories.filter((item) => item !== category)
+      : [...pausedCategories, category];
+    setPauseBusy(true);
+    try {
+      const response = await fetch(`${apiUrl}/api/admin/nusc-home-matches/sales-paused`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        credentials: "include",
+        body: JSON.stringify({ pausedCategories: next }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || "Could not update category.");
+      setPausedCategories(Array.isArray(body?.data?.pausedCategories) ? body.data.pausedCategories : next);
+      toast.success(`${category} ${next.includes(category) ? "paused" : "resumed"}.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update category.");
     } finally {
       setPauseBusy(false);
     }
@@ -375,6 +408,29 @@ export default function NuscTicketCapacityControls() {
           </div>
         </div>
       </header>
+
+      {categories.length > 0 && (
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <h2 className="text-lg font-semibold text-slate-900">Pause sales by category</h2>
+          <p className="mb-3 text-sm text-slate-500">Pause individual ticket categories without stopping all sales. Takes effect immediately.</p>
+          <div className="flex flex-wrap gap-2">
+            {categories.map((category) => {
+              const isPaused = pausedCategories.includes(category);
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  onClick={() => toggleCategory(category)}
+                  disabled={pauseBusy}
+                  className={`rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50 ${isPaused ? "border-red-300 bg-red-50 text-red-700" : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"}`}
+                >
+                  {category} — {isPaused ? "Paused · tap to resume" : "Selling · tap to pause"}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {overview.suiteMappingConfirmed === false && (
         <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">

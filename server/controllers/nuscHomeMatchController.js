@@ -285,6 +285,11 @@ async function createOrder(req, res) {
     }
 
     const tickets = normalizeTicketSelection(bookingDetails.tickets, event);
+    const pausedCategoriesSingle = await getPausedCategories();
+    if (pausedCategoriesSingle.length) {
+      const blockedType = tickets.map((t) => t.ticketType).find((tt) => pausedCategoriesSingle.includes(tt));
+      if (blockedType) return res.status(409).json({ success: false, message: `${blockedType} sales are paused right now. Please check back shortly.`, code: 'CATEGORY_PAUSED' });
+    }
     const amountMinor = calculateMatchOrderAmountMinor([{ ticketLines: tickets }]);
     const totalAmount = amountMinor / 100;
 
@@ -509,6 +514,11 @@ async function createMultiMatchOrder(req, res) {
       });
     }
     fixtures.sort((left, right) => left.matchDate.localeCompare(right.matchDate));
+    const pausedCategoriesMulti = await getPausedCategories();
+    if (pausedCategoriesMulti.length) {
+      const blockedType = fixtures.flatMap((f) => f.ticketLines).map((l) => l.ticketType).find((tt) => pausedCategoriesMulti.includes(tt));
+      if (blockedType) throw new inventory.InventoryConflict(`${blockedType} sales are paused right now.`, 'CATEGORY_PAUSED');
+    }
     const includesFullBox = fixtures.some((fixture) => fixture.ticketLines.some((line) => line.ticketType === inventory.SUITE_FULL_BOX));
     if (includesFullBox && fixtures.length !== 1) {
       throw new inventory.InventoryConflict('United Suite — Full Box orders must cover one match date. Place a separate order for each date.', 'FULL_BOX_SINGLE_DATE');
@@ -658,6 +668,10 @@ async function createSeasonPassOrder(req, res) {
     const zone = req.body?.zone == null ? '' : String(req.body.zone).trim();
     if (!pass || !Number.isInteger(quantity) || quantity < 1 || quantity > inventory.BUYER_TICKET_LIMIT) {
       return res.status(400).json({ success: false, message: 'Choose a valid season pass and quantity.' });
+    }
+    const pausedCategoriesSeason = await getPausedCategories();
+    if (pass && pausedCategoriesSeason.includes(pass.name)) {
+      return res.status(409).json({ success: false, message: `${pass.name} sales are paused right now. Please check back shortly.`, code: 'CATEGORY_PAUSED' });
     }
     if (passId === 'general-season' && !inventory.GENERAL_SEATING_AREAS.some((area) => area.name === zone)) {
       return res.status(400).json({ success: false, message: 'Choose a General seating zone before checkout.', code: 'GENERAL_ZONE_REQUIRED' });
@@ -2277,10 +2291,20 @@ async function isSalesPaused() {
   }
 }
 
+async function getPausedCategories() {
+  try {
+    const inv = await NuscHomeMatchInventory.findOne({}).select('pausedCategories').lean();
+    return (inv && Array.isArray(inv.pausedCategories)) ? inv.pausedCategories : [];
+  } catch (e) {
+    console.error('[NUSC] getPausedCategories read failed:', e && e.message);
+    return [];
+  }
+}
+
 async function getSalesPaused(req, res) {
   try {
-    const inv = await NuscHomeMatchInventory.findOne({}).select('ticketSalesPaused').lean();
-    return res.json({ success: true, data: { paused: !!(inv && inv.ticketSalesPaused) } });
+    const inv = await NuscHomeMatchInventory.findOne({}).select('ticketSalesPaused pausedCategories').lean();
+    return res.json({ success: true, data: { paused: !!(inv && inv.ticketSalesPaused), pausedCategories: (inv && inv.pausedCategories) || [] } });
   } catch (e) {
     return res.status(500).json({ success: false, message: 'Could not read ticket sales status.' });
   }
@@ -2288,10 +2312,13 @@ async function getSalesPaused(req, res) {
 
 async function setSalesPaused(req, res) {
   try {
-    const paused = !!(req.body && req.body.paused);
-    const inv = await NuscHomeMatchInventory.findOneAndUpdate({}, { $set: { ticketSalesPaused: paused } }, { new: true }).select('ticketSalesPaused');
+    const set = {};
+    if (typeof (req.body && req.body.paused) === 'boolean') set.ticketSalesPaused = req.body.paused;
+    if (Array.isArray(req.body && req.body.pausedCategories)) set.pausedCategories = req.body.pausedCategories.map((x) => String(x));
+    if (Object.keys(set).length === 0) return res.status(400).json({ success: false, message: 'Nothing to update.' });
+    const inv = await NuscHomeMatchInventory.findOneAndUpdate({}, { $set: set }, { new: true }).select('ticketSalesPaused pausedCategories');
     if (!inv) return res.status(404).json({ success: false, message: 'NUSC inventory is not initialised yet.' });
-    return res.json({ success: true, message: paused ? 'Ticket sales paused.' : 'Ticket sales resumed.', data: { paused: !!inv.ticketSalesPaused } });
+    return res.json({ success: true, message: 'Updated.', data: { paused: !!inv.ticketSalesPaused, pausedCategories: inv.pausedCategories || [] } });
   } catch (e) {
     console.error('[NUSC] setSalesPaused failed:', e && e.message);
     return res.status(500).json({ success: false, message: 'Could not update ticket sales status.' });
