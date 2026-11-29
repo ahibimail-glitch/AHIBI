@@ -111,7 +111,7 @@ export default function HornbillMerchStore() {
     const units=bundled?packSize:(Number(selected.packSize)||1);
     if(selected.inventoryTracked&&units>Number(selected.stockQuantity||0)){toast.error("This item is currently out of stock.");return;}
     const price=isBundle?Number(selected.bundlePricing?.packPrice):selected.price;
-    const variant={sku:selected.sku,name:selected.name,price,image:variantImages(selected,color,design)[0]||selected.image,design:bundled?"":design,color,size,designMix:bundled?mix:undefined,unitMode:isBundle?"pack":"single" as const,stockLimit:selected.inventoryTracked?Math.floor(Number(selected.stockQuantity||0)/units):10};
+    const variant={sku:selected.sku,name:selected.name,price,image:variantImages(selected,color,design)[0]||selected.image,design:bundled?"":design,color,size,designMix:bundled?mix:undefined,unitMode:(isBundle?"pack":"single") as "single"|"pack",stockLimit:selected.inventoryTracked?Math.floor(Number(selected.stockQuantity||0)/units):10};
     const key=JSON.stringify([variant.sku,variant.design,variant.color,variant.size,variant.designMix,variant.unitMode]);
     setCart(prev=>{const i=prev.findIndex(x=>JSON.stringify([x.sku,x.design,x.color,x.size,x.designMix,x.unitMode||"single"])===key);if(i<0)return [...prev,{...variant,quantity:1}];return prev.map((x,j)=>j===i?{...x,quantity:Math.min(x.quantity+1,10,variant.stockLimit)}:x);});
     setSelected(null);setCartOpen(true);toast.success("Added to your bag");
