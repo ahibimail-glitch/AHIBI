@@ -155,6 +155,7 @@ export default function HornbillMerchStore() {
             <div className="relative aspect-[.82] overflow-hidden rounded-2xl bg-[#dedbdd] sm:rounded-3xl">
               <Image src={p.image} alt={p.name} fill sizes="(max-width: 640px) 50vw, (max-width: 1200px) 33vw, 25vw" className="object-cover transition duration-700 group-hover:scale-105"/>
               <span className="absolute left-3 top-3 rounded-full bg-[#edf3f5]/90 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[.14em] backdrop-blur">{p.category}</span>
+              {(p.images||[]).length>1&&<span className="absolute right-3 top-3 rounded-full bg-[#24263b]/80 px-2.5 py-1.5 text-[9px] font-bold text-white backdrop-blur">{p.images!.length} photos</span>}
               <span className="absolute bottom-3 right-3 grid h-10 w-10 translate-y-2 place-items-center rounded-full bg-[#e21d48] text-white opacity-0 shadow-lg transition duration-300 group-hover:translate-y-0 group-hover:opacity-100"><Plus size={18}/></span>
             </div>
             <div className="px-1 pt-3 sm:px-2 sm:pt-4"><div className="flex items-start justify-between gap-2"><h3 className="font-serif text-base leading-tight sm:text-xl">{p.name}</h3><span className="shrink-0 text-sm font-bold">{money(p.price)}</span></div><p className="mt-1 text-[11px] text-[#777b8b] sm:text-xs">{p.packLabel||p.details[0]}</p></div>
