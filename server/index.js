@@ -34,6 +34,7 @@ const { userRouter: supportChatRoutes, adminRouter: adminSupportChatRoutes } = r
 const qrRoutes = require('./routes/qr.routes');
 const paymentRoutes = require('./routes/payment.routes');
 const merchRoutes = require('./routes/merch.routes');
+const hornbillFestivalMerchRoutes = require('./routes/hornbillFestivalMerch.routes');
 const euphoriaRoutes = require('./routes/euphoria.routes');
 const heliBookingRoutes = require('./routes/heliBooking.routes');
 const vipBoxRoutes = require('./routes/vipBox.routes');
@@ -236,6 +237,7 @@ app.use('/api/upload', uploadRoutes);
 app.use('/api/qrs', qrRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/hornbill-merch', merchRoutes);
+app.use('/api/hornbill-festival-merch', hornbillFestivalMerchRoutes);
 app.use('/api/euphoria', euphoriaRoutes);
 app.use('/api/heli-2026', heliBookingRoutes);
 app.use('/api/vip-box', vipBoxRoutes);
