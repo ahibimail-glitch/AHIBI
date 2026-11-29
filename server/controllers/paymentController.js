@@ -5,6 +5,7 @@ const PaymentTransaction = require('../models/PaymentTransaction');
 const Event = require('../models/Event');
 const PendingPaymentSession = require('../models/PendingPaymentSession');
 const NuscHomeMatchOrder = require('../models/NuscHomeMatchOrder');
+const NuscHomeMatchInventory = require('../models/NuscHomeMatchInventory');
 const nuscHomeMatchController = require('./nuscHomeMatchController');
 const eventPaymentSettlement = require('../services/eventPaymentSettlementService');
 const paymentFulfillmentAlertService = require('../services/paymentFulfillmentAlertService');
@@ -91,9 +92,18 @@ exports.createOrder = async (req, res) => {
     // NUSC home match orders must use the inventory-aware checkout flow.
     const requestedEventId = bookingDetails?.event?._id || bookingDetails?.event;
     if (requestedEventId) {
-      const requestedEvent = await Event.findById(requestedEventId).select('slug');
+      const requestedEvent = await Event.findById(requestedEventId).select('slug title');
       if (requestedEvent?.slug?.startsWith('nusc-home-match-')) {
         return res.status(409).json({ message: 'Use the NUSC home match checkout for these tickets.' });
+      }
+      // NUSC matches sold as standalone events still respect the NUSC ticket-sales pause.
+      if (requestedEvent && (/nusc/i.test(String(requestedEvent.slug || '')) || /nusc/i.test(String(requestedEvent.title || '')))) {
+        try {
+          const nuscInv = await NuscHomeMatchInventory.findOne({ key: 'nusc-il-2026-27' }).select('ticketSalesPaused').lean();
+          if (nuscInv && nuscInv.ticketSalesPaused) {
+            return res.status(409).json({ success: false, message: 'Ticket sales are paused right now. Please check back shortly.', code: 'SALES_PAUSED' });
+          }
+        } catch (e) { /* fail open — never block sales on a read error */ }
       }
     }
 
