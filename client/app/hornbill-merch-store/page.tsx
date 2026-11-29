@@ -17,6 +17,10 @@ type Line = { sku:string; name:string; price:number; image:string; quantity:numb
 type Address = { fullName:string; phone:string; addressLine1:string; addressLine2:string; city:string; state:string; postalCode:string; country:string };
 const money = (n:number) => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(n);
 const categories=["All pieces","Apparel","Carry","Home","Collectibles"];
+const designs=["Bamboo Grove","Hornbill in Bloom","Kisama Lily","Orchid","Rhododendron Bloom","Shoots","Postcard Hornbill"];
+
+declare global { interface Window { Razorpay?: new (options:any)=>{open:()=>void}; } }
+
 export default function HornbillMerchStore() {
   const { user, isAuthenticated } = useAuth({ redirectPath:null });
   const [products,setProducts]=useState<Product[]>([]);
@@ -41,7 +45,7 @@ export default function HornbillMerchStore() {
   const itemCount=useMemo(()=>cart.reduce((s,x)=>s+x.quantity,0),[cart]);
   const visible=useMemo(()=>products.filter(p=>(category==="All pieces"||p.category===category)&&(!query||p.name.toLowerCase().includes(query.toLowerCase())||p.description.toLowerCase().includes(query.toLowerCase()))),[products,category,query]);
 
-  useEffect(()=>{ fetch("/api/hornbill-festival-merch/catalog").then(r=>r.json()).then(d=>setProducts(d?.data?.products||[])).catch(()=>toast.error("The collection could not load. Please refresh." )).finally(()=>setLoading(false)); },[]);
+  useEffect(()=>{ let cancelled=false; (async()=>{ try{const response=await fetch("/api/hornbill-festival-merch/catalog"); if(!response.ok)throw new Error("catalog API unavailable"); const payload=await response.json(); if(!payload?.success||!Array.isArray(payload?.data?.products))throw new Error("invalid catalog response"); if(!cancelled)setProducts(payload.data.products);}catch{try{const fallback=await fetch("/hornbill-merch/catalog.json"); if(!fallback.ok)throw new Error("catalog file unavailable"); const payload=await fallback.json(); if(!cancelled)setProducts(payload.products||[]);}catch{if(!cancelled)toast.error("The collection could not load. Please refresh.");}}finally{if(!cancelled)setLoading(false);}})(); return()=>{cancelled=true;}; },[]);
   useEffect(()=>{ try{ const saved=localStorage.getItem("hornbillFestivalMerchCart"); if(saved)setCart(JSON.parse(saved)); }catch{} finally{setCartReady(true);} },[]);
   useEffect(()=>{ if(!cartReady)return; try{localStorage.setItem("hornbillFestivalMerchCart",JSON.stringify(cart));}catch{} },[cart,cartReady]);
   useEffect(()=>{ if(user?.name)setAddress(a=>({...a,fullName:a.fullName||user.name||"",phone:a.phone||user.phone||""})); },[user]);
