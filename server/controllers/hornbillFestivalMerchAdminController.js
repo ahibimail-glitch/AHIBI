@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const Manager = require('../models/HornbillFestivalMerchManager');
 const { getCatalog, saveCatalog } = require('../services/hornbillFestivalMerchCatalog');
+const MerchOrder = require('../models/ArtistMerch');
 const { uploadPhoto } = require('../utils/cloudinary');
 
 const clean = (value, max = 500) => String(value ?? '').trim().slice(0, max);
@@ -13,7 +14,7 @@ const stringList = (value, maxCount = 50, maxLength = 100) => {
 };
 const safeImage = (value) => {
   const image = clean(value, 1000);
-  return image.startsWith('/') || /^https:\/\//i.test(image);
+  return (image.startsWith('/') && !image.startsWith('//')) || /^https:\/\//i.test(image);
 };
 
 exports.loginManager = async (req, res) => {
@@ -107,6 +108,15 @@ exports.saveCatalog = async (req, res) => {
   if (!categories.length) return fail(res, 400, 'Add at least one product category.');
   if (!Array.isArray(inputProducts) || inputProducts.length > 300) return fail(res, 400, 'Product list is invalid.');
   const categorySet = new Set(categories.map((category) => category.toLowerCase()));
+  const rawShowcase = req.body?.categoryShowcase && typeof req.body.categoryShowcase === 'object' ? req.body.categoryShowcase : {};
+  const categoryShowcase = {};
+  for (const [name, urls] of Object.entries(rawShowcase).slice(0, 40)) {
+    const category = clean(name, 50);
+    if (!categorySet.has(category.toLowerCase())) continue;
+    const images = stringList(urls, 30, 1000);
+    if (images.some((url) => !safeImage(url))) return fail(res, 400, 'Use secure image URLs for category showcases.');
+    categoryShowcase[category] = images;
+  }
   const seenSkus = new Set();
   const products = [];
   for (let index = 0; index < inputProducts.length; index += 1) {
@@ -121,19 +131,48 @@ exports.saveCatalog = async (req, res) => {
     if (!name) return fail(res, 400, 'Every product needs a name.');
     if (!categorySet.has(category.toLowerCase())) return fail(res, 400, 'Choose a category for ' + name + '.');
     if (!Number.isSafeInteger(price) || price < 1 || price > 5000000) return fail(res, 400, 'Enter a valid whole-number INR price for ' + name + '.');
-    const images = stringList(input.images, 12, 1000);
+    const images = stringList(input.images, 30, 1000);
     const primaryImage = clean(input.image, 1000) || images[0] || '';
-    const normalizedImages = stringList([primaryImage, ...images], 12, 1000);
+    const normalizedImages = stringList([primaryImage, ...images], 30, 1000);
     if (!safeImage(primaryImage) || normalizedImages.some((url) => !safeImage(url))) return fail(res, 400, 'Use a secure image URL or an Ahibi relative image path for ' + name + '.');
     const packSize = input.packSize === '' || input.packSize == null ? null : Number(input.packSize);
     const designs = stringList(input.designs, 60, 100);
     if (packSize !== null && (!Number.isInteger(packSize) || packSize < 1 || packSize > 100)) return fail(res, 400, 'Pack size must be between 1 and 100.');
     if (packSize !== null && designs.length === 0) return fail(res, 400, 'Add the available designs for a configurable pack.');
+    const inventoryTracked = input.inventoryTracked === true;
+    const stockQuantity = inventoryTracked ? Number(input.stockQuantity) : null;
+    if (inventoryTracked && (!Number.isSafeInteger(stockQuantity) || stockQuantity < 0 || stockQuantity > 1000000)) {
+      return fail(res, 400, 'Enter a whole-number stock quantity between 0 and 1,000,000.');
+    }
+    const rawBundle = input.bundlePricing && typeof input.bundlePricing === 'object' ? input.bundlePricing : {};
+    const bundlePricing = {
+      enabled: rawBundle.enabled === true,
+      packSize: rawBundle.enabled ? Number(rawBundle.packSize) : null,
+      packPrice: rawBundle.enabled ? Number(rawBundle.packPrice) : null,
+    };
+    if (bundlePricing.enabled) {
+      if (!Number.isInteger(bundlePricing.packSize) || bundlePricing.packSize < 2 || bundlePricing.packSize > 100) return fail(res, 400, 'Bundle size must be between 2 and 100.');
+      if (!Number.isSafeInteger(bundlePricing.packPrice) || bundlePricing.packPrice < 1 || bundlePricing.packPrice >= price * bundlePricing.packSize) {
+        return fail(res, 400, 'Bundle price must be positive and lower than the single-item total.');
+      }
+    }
+    const sizeChartUrl = clean(input.sizeChartUrl, 1000);
+    if (sizeChartUrl && !safeImage(sizeChartUrl)) return fail(res, 400, 'Use a secure size-chart URL.');
     const rawChart = input.sizeChart && typeof input.sizeChart === 'object' && !Array.isArray(input.sizeChart) ? input.sizeChart : {};
     const sizeChart = {};
     for (const [label, values] of Object.entries(rawChart).slice(0, 20)) {
       if (!Array.isArray(values)) return fail(res, 400, 'Size guide rows must be arrays of measurements.');
       sizeChart[clean(label, 60)] = values.slice(0, 12).map((value) => clean(value, 24));
+    }
+    const rawMockups = Array.isArray(input.variantMockups) ? input.variantMockups.slice(0, 80) : [];
+    const variantMockups = [];
+    for (const mockup of rawMockups) {
+      const color = clean(mockup?.color, 60);
+      const design = clean(mockup?.design, 100);
+      const mockupImages = stringList(mockup?.images, 30, 1000);
+      if (!color && !design) continue;
+      if (mockupImages.some((url) => !safeImage(url))) return fail(res, 400, 'Use secure URLs for every design and colour mockup.');
+      variantMockups.push({ color, design, images: mockupImages });
     }
     products.push({
       id: clean(input.id || sku, 48),
@@ -145,12 +184,20 @@ exports.saveCatalog = async (req, res) => {
       images: normalizedImages,
       description: clean(input.description, 2000),
       details: stringList(input.details, 30, 180),
+      material: clean(input.material, 120),
+      gsm: clean(input.gsm, 80),
+      fitType: clean(input.fitType, 100),
       colors: stringList(input.colors, 40, 60),
       sizes: stringList(input.sizes, 40, 40),
       designs,
+      variantMockups,
       sizeChart,
+      sizeChartUrl,
       packSize,
       packLabel: clean(input.packLabel, 120),
+      bundlePricing,
+      inventoryTracked,
+      stockQuantity,
       active: input.active !== false,
       available: input.available !== false,
       featured: input.featured === true,
@@ -158,11 +205,77 @@ exports.saveCatalog = async (req, res) => {
     });
   }
   try {
-    const saved = await saveCatalog({ categories, products, managerId: req.merchManager._id });
+    const saved = await saveCatalog({ categories, categoryShowcase, products, managerId: req.merchManager._id });
     return res.json({ success: true, data: saved });
   } catch (error) {
     console.error('[Hornbill merch catalog save]', error.message);
     return fail(res, 500, 'Could not save the catalogue. Please try again.');
+  }
+};
+
+exports.getManagerOrders = async (req, res) => {
+  try {
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 30));
+    const status = clean(req.query.status, 32);
+    const search = clean(req.query.search, 100);
+    const query = { source: 'hornbill-festival-merch' };
+    if (status && status !== 'all') query.shippingStatus = status;
+    if (search) {
+      const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query.$or = [
+        { sessionId: { $regex: escaped, $options: 'i' } },
+        { awbNumber: { $regex: escaped, $options: 'i' } },
+        { 'shippingAddress.fullName': { $regex: escaped, $options: 'i' } },
+        { 'shippingAddress.phone': { $regex: escaped, $options: 'i' } },
+      ];
+    }
+    const [orders, total] = await Promise.all([
+      MerchOrder.find(query).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit)
+        .select('sessionId createdAt items total currency status shippingStatus courierName awbNumber trackingUrl shippingRemarks shippedAt deliveredAt shippingAddress.fullName shippingAddress.phone shippingAddress.email shippingAddress.city shippingAddress.state shippingAddress.postalCode')
+        .lean(),
+      MerchOrder.countDocuments(query),
+    ]);
+    return res.json({ success: true, data: { orders, pagination: { page, limit, total, pages: Math.ceil(total / limit) } } });
+  } catch (error) {
+    console.error('[Hornbill merch manager orders]', error.message);
+    return fail(res, 500, 'Could not load merch orders.');
+  }
+};
+
+exports.updateManagerOrderTracking = async (req, res) => {
+  const statusValues = ['confirmed', 'processing', 'packed', 'shipped', 'in_transit', 'out_for_delivery', 'delivered', 'returned', 'cancelled'];
+  const { orderId } = req.params;
+  if (!mongoose.isValidObjectId(orderId)) return fail(res, 400, 'Invalid order.');
+  const body = req.body || {};
+  if (body.shippingStatus !== undefined && !statusValues.includes(body.shippingStatus)) return fail(res, 400, 'Choose a valid shipping status.');
+  const trackingUrl = clean(body.trackingUrl, 1000);
+  if (trackingUrl && !/^https:\/\//i.test(trackingUrl)) return fail(res, 400, 'Tracking links must start with https://.');
+  try {
+    const order = await MerchOrder.findOne({ _id: orderId, source: 'hornbill-festival-merch' });
+    if (!order) return fail(res, 404, 'Hornbill merch order not found.');
+    if (body.shippingStatus !== undefined) {
+      order.shippingStatus = body.shippingStatus;
+      if (body.shippingStatus === 'shipped' && !order.shippedAt) order.shippedAt = new Date();
+      if (body.shippingStatus === 'delivered' && !order.deliveredAt) order.deliveredAt = new Date();
+      if (body.shippingStatus === 'shipped' && order.status === 'paid') order.status = 'shipped';
+      if (body.shippingStatus === 'delivered') order.status = 'delivered';
+    }
+    if (body.courierName !== undefined) order.courierName = clean(body.courierName, 100);
+    if (body.awbNumber !== undefined) order.awbNumber = clean(body.awbNumber, 100);
+    if (body.trackingUrl !== undefined) order.trackingUrl = trackingUrl;
+    if (body.shippingRemarks !== undefined) order.shippingRemarks = clean(body.shippingRemarks, 2000);
+    order.statusHistory = order.statusHistory || [];
+    order.statusHistory.push({
+      status: order.shippingStatus || 'confirmed',
+      remarks: body.shippingRemarks !== undefined ? clean(body.shippingRemarks, 2000) : '',
+      updatedAt: new Date(),
+    });
+    await order.save();
+    return res.json({ success: true, message: 'Tracking details saved.', data: { id: String(order._id), shippingStatus: order.shippingStatus } });
+  } catch (error) {
+    console.error('[Hornbill merch tracking update]', error.message);
+    return fail(res, 500, 'Could not save tracking details.');
   }
 };
 

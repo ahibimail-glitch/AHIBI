@@ -9,8 +9,11 @@ const adminAuth = require('../middlewares/adminAuth');
 const upload = require('../middlewares/uploadMiddleware');
 
 router.get('/catalog', controller.getCatalog);
+router.get('/track/:orderId', controller.getPublicOrderTracking);
 router.post('/manager/login', merchAdminController.loginManager);
 router.get('/manager/catalog', merchManagerAuth, merchAdminController.getCatalog);
+router.get('/manager/orders', merchManagerAuth, merchAdminController.getManagerOrders);
+router.patch('/manager/orders/:orderId/tracking', merchManagerAuth, merchAdminController.updateManagerOrderTracking);
 router.put('/manager/catalog', merchManagerAuth, merchAdminController.saveCatalog);
 router.post('/manager/upload', merchManagerAuth, upload.single('photo'), merchAdminController.uploadImage);
 router.get('/admin/managers', adminAuth, merchAdminController.listManagers);
