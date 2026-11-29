@@ -175,7 +175,7 @@ export default function HornbillMerchManagerPage() {
   
   async function syncPresets() {
     const existing=new Set(catalog.products.map(p=>p.sku.toUpperCase()));
-    const additions=presets.filter(p=>!existing.has(p.sku.toUpperCase())).map((p,index)=>({
+    const additions=presets.filter(p=>!existing.has(p.sku.toUpperCase())).map((p:Product,index:number):Product=>({
       ...p,id:p.id||p.sku,images:p.images||[p.image],inventoryTracked:false,stockQuantity:null,
       active:true,available:true,featured:false,displayOrder:catalog.products.length+index,
     }));
