@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const Razorpay = require('razorpay');
 const MerchOrder = require('../models/ArtistMerch');
-const { products } = require('../services/hornbillFestivalMerchCatalog');
+const { getCatalog } = require('../services/hornbillFestivalMerchCatalog');
 
 let razorpayClient;
 function razorpay() {
@@ -12,7 +12,10 @@ function razorpay() {
 const clean = value => String(value || '').trim();
 const fail = (res, status, message) => res.status(status).json({ success:false, message });
 
-exports.getCatalog = (req, res) => res.json({ success:true, data:{ currency:'INR', pricesIncludeGst:true, freeShippingIndia:true, products } });
+exports.getCatalog = async (req, res) => {
+  const catalog = await getCatalog();
+  res.json({ success:true, data:catalog });
+};
 
 exports.createOrder = async (req, res) => {
   try {
@@ -27,13 +30,15 @@ exports.createOrder = async (req, res) => {
     };
     if (!address.fullName || !/^\+?[0-9]{10,15}$/.test(address.phone) || !address.addressLine1 || !address.city || !address.state || !address.postalCode || address.country.toLowerCase() !== 'india') return fail(res, 400, 'Enter a complete Indian delivery address and valid phone number.');
 
+    const catalog = await getCatalog();
+    const products = catalog.products;
     let subtotal = 0;
     const snapshots = [];
     const metadataItems = [];
     for (const line of items) {
       const product = products.find(entry => entry.sku === clean(line.sku));
       const quantity = Number(line.quantity);
-      if (!product || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) return fail(res, 400, 'One or more items are invalid.');
+      if (!product || product.active === false || product.available === false || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) return fail(res, 400, 'One or more items are invalid.');
       const design = clean(line.design);
       const color = clean(line.color);
       const size = clean(line.size);
@@ -58,7 +63,7 @@ exports.createOrder = async (req, res) => {
       sessionId:crypto.randomUUID(), user:req.user._id, items:snapshots, currency:'INR',
       subtotal, tax:0, shipping:0, total:subtotal, shippingAddress:address,
       status:'created', source:'hornbill-festival-merch',
-      metadata:{ catalogVersion:1, selections:metadataItems, pricesIncludeGst:true, freeShippingIndia:true },
+      metadata:{ catalogVersion:2, selections:metadataItems, pricesIncludeGst:true, freeShippingIndia:true },
       payment:{ amount:subtotal * 100, currency:'INR', status:'created', gateway:'razorpay' }
     });
     const gatewayOrder = await razorpay().orders.create({
