@@ -17,10 +17,6 @@ type Line = { sku:string; name:string; price:number; image:string; quantity:numb
 type Address = { fullName:string; phone:string; addressLine1:string; addressLine2:string; city:string; state:string; postalCode:string; country:string };
 const money = (n:number) => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(n);
 const categories=["All pieces","Apparel","Carry","Home","Collectibles"];
-const designs=["Bamboo Grove","Hornbill in Bloom","Kisama Lily","Orchid","Rhododendron Bloom","Shoots","Postcard Hornbill"];
-
-declare global { interface Window { Razorpay?: new (options:any)=>{open:()=>void}; } }
-
 export default function HornbillMerchStore() {
   const { user, isAuthenticated } = useAuth({ redirectPath:null });
   const [products,setProducts]=useState<Product[]>([]);
