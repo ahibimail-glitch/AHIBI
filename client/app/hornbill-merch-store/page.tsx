@@ -74,7 +74,8 @@ export default function HornbillMerchStore() {
     if(!cart.length){toast.error("Your bag is empty.");return;}
     if(!isAuthenticated){window.location.href=createAuthRedirectUrl("/hornbill-merch-store");return;}
     if(!address.fullName||!/^\+?[0-9]{10,15}$/.test(address.phone)||!address.addressLine1||!address.city||!address.state||!address.postalCode){toast.error("Please complete your delivery details.");return;}
-    if(!window.Razorpay){toast.error("Payment is loading. Please try again in a moment.");return;}
+    const RazorpayCheckout=window.Razorpay;
+    if(!RazorpayCheckout){toast.error("Payment is loading. Please try again in a moment.");return;}
     setPaying(true);
     try{
       const token=localStorage.getItem("token");
@@ -82,7 +83,7 @@ export default function HornbillMerchStore() {
       const payload=await response.json();
       if(!response.ok||!payload?.success)throw new Error(payload?.message||"Could not create your order.");
       const d=payload.data;
-      const checkout=new window.Razorpay!({
+      const checkout=new RazorpayCheckout({
         key:d.keyId,amount:d.amount,currency:d.currency,name:"Hornbill Festival Merch",description:"Official Hornbill Festival collection",
         order_id:d.razorpayOrderId,prefill:{name:address.fullName,email:user?.email||"",contact:address.phone},
         theme:{color:"#dc1743"},
