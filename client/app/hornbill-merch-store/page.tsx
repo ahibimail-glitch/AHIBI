@@ -19,8 +19,6 @@ const money = (n:number) => new Intl.NumberFormat("en-IN",{style:"currency",curr
 const categories=["All pieces","Apparel","Carry","Home","Collectibles"];
 const designs=["Bamboo Grove","Hornbill in Bloom","Kisama Lily","Orchid","Rhododendron Bloom","Shoots","Postcard Hornbill"];
 
-declare global { interface Window { Razorpay?: new (options:any)=>{open:()=>void}; } }
-
 export default function HornbillMerchStore() {
   const { user, isAuthenticated } = useAuth({ redirectPath:null });
   const [products,setProducts]=useState<Product[]>([]);
