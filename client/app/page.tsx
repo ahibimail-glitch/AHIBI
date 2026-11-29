@@ -16,6 +16,7 @@ import { format } from "date-fns"
 import { getNextNuscMatchDate } from "@/lib/nuscHomeMatches"
 import HornbillFestivalShowcase from "@/components/HornbillFestivalShowcase"
 import HeliTaxiPromo from "@/components/HeliTaxiPromo"
+import HornbillMerchPromo from "@/components/HornbillMerchPromo"
 
 type PublicArtist = {
   _id: string
@@ -832,6 +833,7 @@ function LegacyHomePage() {
 
 
       <HeliTaxiPromo />
+      <HornbillMerchPromo />
       <HornbillFestivalShowcase />
 
       <section className=" bg-white">
