@@ -9,23 +9,24 @@ import { useAuth } from "@/hooks/useAuth";
 import { createAuthRedirectUrl } from "@/utils/redirectUtils";
 
 type Product = {
-  id:string; sku:string; name:string; category:string; price:number; image:string; description:string;
+  id:string; sku:string; name:string; category:string; price:number; image:string; images?:string[]; featured?:boolean; description:string;
   details:string[]; designs?:string[]; colors?:string[]; sizes?:string[]; packSize?:number; packLabel?:string;
   sizeChart?:Record<string,string[]>;
 };
 type Line = { sku:string; name:string; price:number; image:string; quantity:number; design?:string; color?:string; size?:string; designMix?:Record<string,number> };
 type Address = { fullName:string; phone:string; addressLine1:string; addressLine2:string; city:string; state:string; postalCode:string; country:string };
 const money = (n:number) => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(n);
-const categories=["All pieces","Apparel","Carry","Home","Collectibles"];
 const designs=["Bamboo Grove","Hornbill in Bloom","Kisama Lily","Orchid","Rhododendron Bloom","Shoots","Postcard Hornbill"];
 
 export default function HornbillMerchStore() {
   const { user, isAuthenticated } = useAuth({ redirectPath:null });
   const [products,setProducts]=useState<Product[]>([]);
+  const [categories,setCategories]=useState<string[]>(["All pieces","Apparel","Carry","Home","Collectibles"]);
   const [loading,setLoading]=useState(true);
   const [category,setCategory]=useState("All pieces");
   const [query,setQuery]=useState("");
   const [selected,setSelected]=useState<Product|null>(null);
+  const [activeImage,setActiveImage]=useState("");
   const [design,setDesign]=useState("");
   const [color,setColor]=useState("");
   const [size,setSize]=useState("");
@@ -50,7 +51,7 @@ export default function HornbillMerchStore() {
   useEffect(()=>{ if(!document.querySelector('script[data-razorpay-checkout]')){const s=document.createElement("script");s.src="https://checkout.razorpay.com/v1/checkout.js";s.async=true;s.dataset.razorpayCheckout="true";document.body.appendChild(s);} },[]);
 
   function openProduct(p:Product){
-    setSelected(p); setDesign(p.designs?.[0]||""); setColor(p.colors?.[0]||""); setSize(p.sizes?.[0]||"");
+    setSelected(p); setActiveImage(p.images?.[0]||p.image); setDesign(p.designs?.[0]||""); setColor(p.colors?.[0]||""); setSize(p.sizes?.[0]||"");
     setMix(Object.fromEntries((p.designs||[]).map(d=>[d,0])));
   }
   function addToCart(){
@@ -132,6 +133,8 @@ export default function HornbillMerchStore() {
       <div className="relative mx-auto mt-20 flex max-w-7xl items-center gap-4 border-t border-[#24263b]/15 pt-5 text-[10px] font-bold uppercase tracking-[.2em] text-[#74788a]"><span>Designed in the spirit of Nagaland</span><span className="h-px flex-1 bg-[#24263b]/15"/><span>01 / 10</span></div>
     </section>
 
+    {products.some(p=>p.featured)&&<section className="px-5 py-14 md:px-12 md:py-20"><div className="mx-auto max-w-7xl"><p className="text-[10px] font-bold uppercase tracking-[.3em] text-[#e21d48]">Selected for you</p><h2 className="mt-2 font-serif text-4xl md:text-5xl">Festival favourites.</h2><div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">{products.filter(p=>p.featured).slice(0,4).map(p=><button key={p.sku} onClick={()=>openProduct(p)} className="group text-left"><div className="relative aspect-square overflow-hidden rounded-2xl bg-white"><Image src={p.image} alt={p.name} fill sizes="(max-width:768px) 50vw,25vw" className="object-cover transition duration-500 group-hover:scale-105"/></div><div className="mt-2 flex justify-between gap-2"><span className="font-serif">{p.name}</span><b className="text-sm">{money(p.price)}</b></div></button>)}</div></div></section>}
+
     <section id="story" className="overflow-hidden bg-[#25283d] px-5 py-20 text-[#f5f4ef] md:px-12 md:py-28">
       <motion.div initial={{opacity:0,y:30}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.4}} transition={{duration:.7}} className="mx-auto grid max-w-7xl gap-8 md:grid-cols-[.7fr_1.3fr] md:items-end">
         <p className="text-xs font-bold uppercase tracking-[.25em] text-[#ee6680]">Keepsakes of Kisama</p>
@@ -171,7 +174,7 @@ export default function HornbillMerchStore() {
         <motion.div role="dialog" aria-modal="true" aria-labelledby="product-title" onClick={e=>e.stopPropagation()} initial={{y:60,opacity:0}} animate={{y:0,opacity:1}} exit={{y:50,opacity:0}} className="max-h-[94vh] w-full overflow-y-auto rounded-t-[2rem] bg-[#f8f8f4] p-5 shadow-2xl md:max-w-4xl md:rounded-[2rem] md:p-8">
           <div className="mb-5 flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-[.22em] text-[#e21d48]">{selected.category} · {selected.sku}</span><button onClick={()=>setSelected(null)} aria-label="Close product details" className="grid h-10 w-10 place-items-center rounded-full border border-[#24263b]/10"><X size={18}/></button></div>
           <div className="grid gap-6 md:grid-cols-[.9fr_1.1fr]">
-            <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#dedbdd]"><Image src={selected.image} alt={selected.name} fill sizes="(max-width:768px) 100vw, 45vw" className="object-cover"/></div>
+            <div><div className="relative aspect-square overflow-hidden rounded-2xl bg-[#dedbdd]"><Image src={activeImage||selected.image} alt={selected.name} fill sizes="(max-width:768px) 100vw, 45vw" className="object-cover"/></div>{(selected.images||[selected.image]).length>1&&<div className="mt-3 flex gap-2 overflow-x-auto">{(selected.images||[selected.image]).map((src,index)=><button type="button" key={src+index} onClick={()=>setActiveImage(src)} aria-label={"Show product image "+(index+1)} className={"relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 "+((activeImage||selected.image)===src?"border-[#e21d48]":"border-transparent")}><Image src={src} alt="" fill sizes="64px" className="object-cover"/></button>)}</div>}</div>
             <div className="flex flex-col">
               <h2 id="product-title" className="font-serif text-4xl leading-tight">{selected.name}</h2><p className="mt-2 text-2xl font-bold">{money(selected.price)} <span className="text-xs font-medium text-[#777b8b]">incl. GST</span></p><p className="mt-4 text-sm leading-6 text-[#666a7b]">{selected.description}</p>
               <div className="mt-5 flex flex-wrap gap-2">{selected.details.map(d=><span key={d} className="rounded-full bg-[#e9edf0] px-3 py-1.5 text-[10px] font-semibold text-[#535769]">{d}</span>)}</div>
