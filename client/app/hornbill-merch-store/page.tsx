@@ -225,5 +225,6 @@ export default function HornbillMerchStore() {
     </section>
     <footer className="flex flex-col justify-between gap-4 border-t border-[#24263b]/10 px-5 py-8 text-xs text-[#777b8b] md:flex-row md:px-12"><span>© 2026 AHIBI · Official Hornbill Festival Merchandise</span><span>Made for festival memories, wherever you are.</span></footer>
 
+    <div />
   </main>);
 }
