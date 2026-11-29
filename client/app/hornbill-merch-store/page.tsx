@@ -154,7 +154,7 @@ export default function HornbillMerchStore() {
   return (<main className="min-h-screen bg-[#edf3f5] text-[#24263b] selection:bg-[#e21d48] selection:text-white">
     <div className="fixed left-0 top-0 z-[70] h-1 w-full"><motion.div className="h-full origin-left bg-[#e21d48]" style={{scaleX:scrollYProgress}}/></div>
     <header className="relative z-20 flex items-center justify-between border-b border-[#22263a]/10 bg-[#edf3f5]/90 px-5 py-4 backdrop-blur md:px-12">
-      <a href="/" className="flex items-center gap-3"><span className="text-2xl font-black tracking-tight">A<span className="text-[#e21d48]">H</span>IBI</span><span className="hidden border-l border-[#24263b]/20 pl-3 text-[10px] font-bold uppercase tracking-[.24em] sm:block">Hornbill Festival<br/>Official Merch 2026</span></a>
+      <a href="/" className="flex items-center gap-3"><Image src="/images/LogoB.png" alt="AHIBI" width={120} height={36} className="h-8 w-auto object-contain" /><span className="hidden border-l border-[#24263b]/20 pl-3 text-[10px] font-bold uppercase tracking-[.24em] sm:block">Hornbill Festival<br/>Official Merch 2026</span></a>
       <nav className="hidden gap-8 text-xs font-bold uppercase tracking-[.16em] md:flex"><a href="#collection" className="hover:text-[#e21d48]">Collection</a><a href="#story" className="hover:text-[#e21d48]">The story</a><a href="#shipping" className="hover:text-[#e21d48]">Shipping</a></nav>
       <button onClick={()=>{setPaid(false);setCartOpen(true);}} className="relative flex items-center gap-2 rounded-full bg-[#24263b] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#e21d48]"><ShoppingBag size={17}/> Bag <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs">{itemCount}</span></button>
     </header>
