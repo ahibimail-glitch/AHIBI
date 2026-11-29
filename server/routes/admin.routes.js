@@ -65,6 +65,8 @@ router.get('/nusc-home-matches/partner-season-passes/:orderId/recovery-preview',
 router.post('/nusc-home-matches/partner-season-passes/:orderId/recover-missing-tickets', nuscPartnerRecoveryController.recoverPartnerSeasonPassTickets);
 router.get('/nusc-home-matches/availability', nuscHomeMatchController.getCapacityControls);
 router.put('/nusc-home-matches/availability', nuscHomeMatchController.updateCapacityControl);
+router.get('/nusc-home-matches/sales-paused', nuscHomeMatchController.getSalesPaused);
+router.post('/nusc-home-matches/sales-paused', nuscHomeMatchController.setSalesPaused);
 router.get('/nusc-home-matches/paid-no-booking', nuscHomeMatchController.listPaidNoBookingOrders);
 router.post('/nusc-home-matches/orders/:id/paid-no-booking-case-status', nuscHomeMatchController.setPaidNoBookingCaseStatus);
 router.post('/nusc-home-matches/orders/:id/retry-fulfillment', nuscHomeMatchController.retryPaidOrder);

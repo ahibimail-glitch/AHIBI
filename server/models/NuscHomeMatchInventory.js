@@ -155,6 +155,7 @@ const OfflineSinglePassReleaseSchema = new mongoose.Schema({
 
 const NuscHomeMatchInventorySchema = new mongoose.Schema({
   key: { type: String, required: true, unique: true, default: 'nusc-il-2026-27' },
+  ticketSalesPaused: { type: Boolean, default: false }, // admin-toggled runtime pause for ticket sales
   orders: { type: [OrderHoldSchema], default: [] },
   generalZoneSales: { type: [GeneralZoneSaleSchema], default: [] },
   seasonPassOrders: { type: [SeasonPassOrderHoldSchema], default: [] },

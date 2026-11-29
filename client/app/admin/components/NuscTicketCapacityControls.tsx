@@ -61,6 +61,8 @@ export default function NuscTicketCapacityControls() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [paused, setPaused] = useState<boolean | null>(null);
+  const [pauseBusy, setPauseBusy] = useState(false);
 
   const token = useMemo(() => (
     typeof window === "undefined" ? "" : localStorage.getItem("admin_token") || ""
@@ -92,6 +94,44 @@ export default function NuscTicketCapacityControls() {
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
+
+  const loadPaused = useCallback(async () => {
+    try {
+      const response = await fetch(`${apiUrl}/api/admin/nusc-home-matches/sales-paused`, {
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
+        cache: "no-store",
+      });
+      const body = await response.json().catch(() => ({}));
+      if (response.ok) setPaused(!!body?.data?.paused);
+    } catch {
+      /* ignore — pause status is best-effort */
+    }
+  }, [token]);
+
+  useEffect(() => {
+    void loadPaused();
+  }, [loadPaused]);
+
+  const togglePause = async (next: boolean) => {
+    setPauseBusy(true);
+    try {
+      const response = await fetch(`${apiUrl}/api/admin/nusc-home-matches/sales-paused`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        credentials: "include",
+        body: JSON.stringify({ paused: next }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || "Could not update ticket sales.");
+      setPaused(!!body?.data?.paused);
+      toast.success(body.message || (next ? "Ticket sales paused." : "Ticket sales resumed."));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update ticket sales.");
+    } finally {
+      setPauseBusy(false);
+    }
+  };
 
   const saveCounts = async (row: CapacityRow) => {
     if (!row.matchDate) return;
@@ -318,8 +358,21 @@ export default function NuscTicketCapacityControls() {
             Adjust capacity, sale limits, sold counts, and held counts for each match. Available updates from the sale limit after sold, held, and reserved counts.
           </p>
         </div>
-        <div className={`rounded-full px-3 py-1 text-xs font-semibold ${overview.salesEnabled ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
-          Sales {overview.salesEnabled ? "open" : "closed"}
+        <div className="flex flex-col items-end gap-2">
+          <div className={`rounded-full px-3 py-1 text-xs font-semibold ${overview.salesEnabled ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
+            Sales {overview.salesEnabled ? "open" : "closed"}
+          </div>
+          <div className="flex items-center gap-2">
+            <span className={`text-xs font-medium ${paused ? "text-red-700" : "text-slate-500"}`}>{paused === null ? "" : paused ? "Purchases paused" : "Purchases live"}</span>
+            <button
+              type="button"
+              onClick={() => togglePause(!paused)}
+              disabled={pauseBusy || paused === null}
+              className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 ${paused ? "bg-emerald-600 hover:bg-emerald-700" : "bg-red-600 hover:bg-red-700"}`}
+            >
+              {paused === null ? "…" : paused ? "Resume ticket sales" : "Pause ticket sales"}
+            </button>
+          </div>
         </div>
       </header>
 

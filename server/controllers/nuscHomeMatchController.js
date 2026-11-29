@@ -7,6 +7,7 @@ const NuscHomeMatchOrder = require('../models/NuscHomeMatchOrder');
 const PaymentTransaction = require('../models/PaymentTransaction');
 const User = require('../models/User');
 const inventory = require('../services/nuscHomeMatchInventoryService');
+const NuscHomeMatchInventory = require('../models/NuscHomeMatchInventory');
 const paymentFulfillmentAlertService = require('../services/paymentFulfillmentAlertService');
 const SEASON_PASS_OPTIONS = inventory.SEASON_PASS_OPTIONS;
 
@@ -273,6 +274,9 @@ async function createOrder(req, res) {
     if (!inventory.TICKET_SALES_ENABLED) {
       return res.status(409).json({ success: false, message: 'Tickets for NUSC home matches are not on sale yet.', code: 'SALES_NOT_OPEN' });
     }
+    if (await isSalesPaused()) {
+      return res.status(409).json({ success: false, message: 'Ticket sales are paused right now. Please check back shortly.', code: 'SALES_PAUSED' });
+    }
 
     const matchDate = inventory.matchDateFromSlug(event.slug);
     const cutoff = event.bookingEndTime || event.endDate;
@@ -460,6 +464,9 @@ async function createMultiMatchOrder(req, res) {
     if (!inventory.TICKET_SALES_ENABLED) {
       return res.status(409).json({ success: false, message: 'Tickets for NUSC home matches are not on sale yet.', code: 'SALES_NOT_OPEN' });
     }
+    if (await isSalesPaused()) {
+      return res.status(409).json({ success: false, message: 'Ticket sales are paused right now. Please check back shortly.', code: 'SALES_PAUSED' });
+    }
     const selectionInputs = req.body?.matches;
     if (!Array.isArray(selectionInputs) || selectionInputs.length < 2 || selectionInputs.length > inventory.FIXTURE_DATES.length) {
       return res.status(400).json({ success: false, message: 'Select at least two match dates.' });
@@ -640,6 +647,9 @@ async function createSeasonPassOrder(req, res) {
     if (!req.user?._id) return res.status(401).json({ message: 'Please sign in to buy a season pass.' });
     if (!inventory.TICKET_SALES_ENABLED) {
       return res.status(409).json({ success: false, message: 'Season passes are not on sale yet.', code: 'SALES_NOT_OPEN' });
+    }
+    if (await isSalesPaused()) {
+      return res.status(409).json({ success: false, message: 'Season pass sales are paused right now. Please check back shortly.', code: 'SALES_PAUSED' });
     }
 
     const passId = String(req.body?.passId || '');
@@ -2255,6 +2265,39 @@ async function seedTestFixtures(req, res) {
   }
 }
 
+// Runtime admin pause for NUSC ticket sales (separate from the env-based sales toggle).
+// Fails open: a read error never blocks sales.
+async function isSalesPaused() {
+  try {
+    const inv = await NuscHomeMatchInventory.findOne({}).select('ticketSalesPaused').lean();
+    return !!(inv && inv.ticketSalesPaused);
+  } catch (e) {
+    console.error('[NUSC] isSalesPaused read failed:', e && e.message);
+    return false;
+  }
+}
+
+async function getSalesPaused(req, res) {
+  try {
+    const inv = await NuscHomeMatchInventory.findOne({}).select('ticketSalesPaused').lean();
+    return res.json({ success: true, data: { paused: !!(inv && inv.ticketSalesPaused) } });
+  } catch (e) {
+    return res.status(500).json({ success: false, message: 'Could not read ticket sales status.' });
+  }
+}
+
+async function setSalesPaused(req, res) {
+  try {
+    const paused = !!(req.body && req.body.paused);
+    const inv = await NuscHomeMatchInventory.findOneAndUpdate({}, { $set: { ticketSalesPaused: paused } }, { new: true }).select('ticketSalesPaused');
+    if (!inv) return res.status(404).json({ success: false, message: 'NUSC inventory is not initialised yet.' });
+    return res.json({ success: true, message: paused ? 'Ticket sales paused.' : 'Ticket sales resumed.', data: { paused: !!inv.ticketSalesPaused } });
+  } catch (e) {
+    console.error('[NUSC] setSalesPaused failed:', e && e.message);
+    return res.status(500).json({ success: false, message: 'Could not update ticket sales status.' });
+  }
+}
+
 module.exports = {
   calculateMatchOrderAmountMinor,
   normalizeTicketSelection,
@@ -2264,6 +2307,8 @@ module.exports = {
   createSeasonPassOrder,
   getCapacityControls,
   updateCapacityControl,
+  getSalesPaused,
+  setSalesPaused,
   listSeasonReservations,
   listPaidNoBookingOrders,
   setPaidNoBookingCaseStatus,
