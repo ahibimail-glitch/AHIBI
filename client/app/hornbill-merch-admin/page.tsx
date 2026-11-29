@@ -66,7 +66,7 @@ export default function HornbillMerchManagerPage() {
   const [variantDesign,setVariantDesign]=useState("");
 
   useEffect(()=>{const saved=sessionStorage.getItem("hornbill_merch_manager_token");if(saved)setToken(saved);},[]);
-  useEffect(()=>{fetch("/hornbill-merch/catalog.json").then(r=>r.json()).then(data=>setPresets((data.products||[]).map((p:Product)=>({...p,images:p.images||[p.image],active:true,available:true,inventoryTracked:false,stockQuantity:null})))).catch(()=>{});},[]);
+  useEffect(()=>{fetch("/hornbill-merch/catalog.json").then(r=>r.json()).then(data=>setPresets((data.products||[]).map((p:Product):Product=>({...p,images:p.images||[p.image],active:true,available:true,inventoryTracked:false,stockQuantity:null})))).catch(()=>{});},[]);
 
   async function loadCatalog(currentToken:string) {
     setError("");
