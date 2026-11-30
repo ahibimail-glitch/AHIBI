@@ -986,12 +986,9 @@ router.post("/admin-manual-booking", auth.protect, auth.authorize('admin'), asyn
       return res.status(404).json({ message: 'Event not found' });
     }
 
-    // Enforce booking cutoff (bookingEndTime overrides endDate)
-    const now = new Date();
-    const cutoff = eventDoc.bookingEndTime ? new Date(eventDoc.bookingEndTime) : (eventDoc.endDate ? new Date(eventDoc.endDate) : null);
-    if (cutoff && !isNaN(cutoff.getTime()) && now > cutoff) {
-      return res.status(400).json({ message: 'Bookings are closed for this event.' });
-    }
+    // Admin manual bookings intentionally bypass the public booking cutoff and
+    // any online-sales pause/closure. Counter/staff bookings must always work,
+    // even after online ticket sales are paused or closed for an event.
 
     // Normalize tickets input: prefer tickets array, fallback to single ticket payload
     let ticketItems = [];
