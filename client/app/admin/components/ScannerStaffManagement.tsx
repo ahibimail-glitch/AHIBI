@@ -8,9 +8,22 @@ type ScannerStaff = {
   username: string;
   isActive: boolean;
   createdAt: string;
-  eventAssignments: null | Array<{ event: string; canScan: boolean; canIssueWristbands: boolean; canSellOnsite: boolean; canViewCounts: boolean }>;
+  eventAssignments: null | Array<{ event: string; canScan: boolean; canIssueWristbands: boolean; canSellOnsite: boolean; canViewCounts: boolean; allowedDays?: string[] }>;
 };
-type EventOption = { _id: string; title: string; wristbandTrackingEnabled?: boolean };
+type EventOption = { _id: string; title: string; slug?: string; startDate?: string; wristbandTrackingEnabled?: boolean };
+
+function festivalWorkDays(event: EventOption): string[] {
+  const label = `${event.title} ${event.slug || ''}`.toLowerCase();
+  if (!label.includes('hornbill') || !label.includes('festival')) return [];
+  const music = label.includes('music');
+  const first = music ? 2 : 1;
+  const last = 10;
+  return Array.from({ length: last - first + 1 }, (_, index) => `2026-12-${String(first + index).padStart(2, '0')}`);
+}
+
+function workDayLabel(value: string): string {
+  return new Date(`${value}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
 type ActivityReport = {
   summary: { total: number; errors: number; averageDurationMs: number };
   byStaff: Array<{ username: string; total: number; errors: number }>;
@@ -115,7 +128,10 @@ export default function ScannerStaffManagement() {
     const current = account.eventAssignments || events.map((event) => ({ event: event._id, canScan: true, canIssueWristbands: false, canSellOnsite: false, canViewCounts: false }));
     const assignment = current.find((row) => String(row.event) === eventId);
     const next = current.filter((row) => String(row.event) !== eventId);
-    if (enabled) next.push(assignment || { event: eventId, canScan: true, canIssueWristbands: true, canSellOnsite: false, canViewCounts: false });
+    if (enabled) {
+      const event = events.find((item) => item._id === eventId);
+      next.push(assignment || { event: eventId, canScan: true, canIssueWristbands: true, canSellOnsite: false, canViewCounts: false, ...(event && festivalWorkDays(event).length ? { allowedDays: festivalWorkDays(event) } : {}) });
+    }
     setBusy(true); setError(''); setNotice('');
     try {
       const response = await fetch(`${apiUrl}/api/admin/scanner-staff/${account.id}/assignments`, {
@@ -142,6 +158,21 @@ export default function ScannerStaffManagement() {
       if (!response.ok) throw new Error(result.message || 'Unable to save permission.');
       setNotice(`Permissions updated for ${account.username}.`); await loadStaff();
     } catch (saveError) { setError(saveError instanceof Error ? saveError.message : 'Unable to save permission.'); }
+    finally { setBusy(false); }
+  };
+
+  const setAllowedDays = async (account: ScannerStaff, event: EventOption, days: string[]) => {
+    const current = account.eventAssignments || events.map((item) => ({ event: item._id, canScan: true, canIssueWristbands: false, canSellOnsite: false, canViewCounts: false }));
+    const found = current.find((row) => String(row.event) === event._id);
+    const next = current.filter((row) => String(row.event) !== event._id);
+    next.push({ ...(found || { event: event._id, canScan: false, canIssueWristbands: false, canSellOnsite: false, canViewCounts: false }), allowedDays: days });
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(`${apiUrl}/api/admin/scanner-staff/${account.id}/assignments`, { method: 'PUT', headers: headers(), body: JSON.stringify({ eventAssignments: next }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Unable to save festival work dates.');
+      setNotice(`Festival work dates updated for ${account.username}.`); await loadStaff();
+    } catch (saveError) { setError(saveError instanceof Error ? saveError.message : 'Unable to save festival work dates.'); }
     finally { setBusy(false); }
   };
 
@@ -290,6 +321,18 @@ export default function ScannerStaffManagement() {
                       return <div key={event._id} className="rounded-md border px-2 py-2 text-xs text-slate-700">
                         <label className="flex items-center gap-1.5 font-medium"><input type="checkbox" checked={checked} disabled={busy} onChange={(e) => void saveAssignment(account, event._id, e.target.checked)} />{event.title}</label>
                         {checked && <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 pl-5 text-slate-600">{([['canScan', 'Scan'], ['canIssueWristbands', 'Issue bands'], ['canSellOnsite', 'Box office'], ['canViewCounts', 'View counts']] as const).map(([key, title]) => <label key={key} className="flex items-center gap-1"><input type="checkbox" disabled={busy} checked={account.eventAssignments == null ? key === 'canScan' : Boolean(assignment?.[key])} onChange={(e) => void setPermission(account, event._id, key, e.target.checked)} />{title}</label>)}</div>}
+                        {checked && festivalWorkDays(event).length > 0 && <div className="mt-3 border-t pt-2 pl-5">
+                          <p className="mb-1 font-semibold text-slate-700">Allowed festival days</p>
+                          <div className="flex flex-wrap gap-x-3 gap-y-1">
+                            {festivalWorkDays(event).map((day) => {
+                              const selectedDays = assignment?.allowedDays || festivalWorkDays(event);
+                              return <label key={day} className="flex items-center gap-1"><input type="checkbox" disabled={busy} checked={selectedDays.includes(day)} onChange={(e) => {
+                                const nextDays = e.target.checked ? [...selectedDays, day] : selectedDays.filter((value) => value !== day);
+                                if (nextDays.length) void setAllowedDays(account, event, nextDays);
+                              }} />{workDayLabel(day)}</label>;
+                            })}
+                          </div>
+                        </div>}
                         {checked && <div className="mt-2 flex flex-wrap gap-2 pl-5">
                           {(account.eventAssignments == null
                             ? !event.wristbandTrackingEnabled

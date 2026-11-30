@@ -208,6 +208,7 @@ export default function CheckoutPage() {
   // HMF event state
   const [selectedCountry, setSelectedCountry] = useState('');
   const [selectedState, setSelectedState] = useState('');
+  const [visitorType, setVisitorType] = useState('');
 
   const HMF_id = ["691b1066a9a25d4fec36f96c", "691b13caa9a25d4fec36fa70", "691b146fa9a25d4fec36fb25", "691b14f1a9a25d4fec36fbd7", "691b156ea9a25d4fec36fc8d", "691b15c5a9a25d4fec36fd3a", "691b15faa9a25d4fec36fd3f", "691b162ca9a25d4fec36fd44", "691b1771a9a25d4fec36feaf", "6927db2d2cd1c48b94f5b9e5", "6927f5532cd1c48b94f5bd94", "6927f5f02cd1c48b94f5be37", "6927f61d2cd1c48b94f5be3d", "6927f66e2cd1c48b94f5be88", "6927f69c2cd1c48b94f5be8c", "6927f6cf2cd1c48b94f5be91", "6927f7102cd1c48b94f5bedb", "6927f73c2cd1c48b94f5bee0", "6927f7a32cd1c48b94f5bf36", "6927f7dd2cd1c48b94f5bf3b"];
   const HF_id = ["6927db2d2cd1c48b94f5b9e5",
@@ -263,8 +264,16 @@ export default function CheckoutPage() {
   const availableStates = statesByCountry[selectedCountry] || [];
   const sortedStates = [...availableStates].sort();
 
-  const isFormComplete = (!isHMFEvent || (selectedCountry !== '' && (availableStates.length === 0 ? selectedState.trim() !== '' : selectedState !== ''))) &&
-    (!(isHFEvent || isHMFEvent) || Boolean(selectedHornbillDate));
+  const isHornbillTicket = isHFEvent || isHMFEvent;
+  const isVisitorOriginComplete = visitorType === 'Local'
+    ? selectedCountry === 'India' && selectedState === 'Nagaland'
+    : visitorType === 'Domestic'
+      ? selectedCountry === 'India' && Boolean(selectedState)
+      : visitorType === 'International'
+        ? Boolean(selectedCountry && selectedCountry !== 'India')
+        : false;
+  const isFormComplete = (!isHornbillTicket || isVisitorOriginComplete) &&
+    (!isHornbillTicket || Boolean(selectedHornbillDate));
 
   const bookingCutoff = (() => {
     if (!event) return null;
@@ -573,7 +582,7 @@ export default function CheckoutPage() {
 
   const handleAddTicket = (ticket: TicketType) => {
     if (!isFormComplete) {
-      toast.error((isHFEvent || isHMFEvent) && !selectedHornbillDate ? "Please select the festival date first" : isHMFEvent ? "Please select your country and state first" : "Please fill in all required fields");
+      toast.error((isHFEvent || isHMFEvent) && !selectedHornbillDate ? "Please select the festival date first" : isHMFEvent ? "Please select your visitor type and origin first" : "Please fill in all required fields");
       return;
     }
 
@@ -771,7 +780,7 @@ export default function CheckoutPage() {
     if (!isFormComplete) {
       toast.error((isHFEvent || isHMFEvent) && !selectedHornbillDate
         ? "Please select your festival date before booking"
-        : "Please select your country and state before booking");
+        : "Please select your visitor type and origin before booking");
       return;
     }
     if (selectedTickets.size === 0) {
@@ -882,7 +891,7 @@ export default function CheckoutPage() {
                 quantity: 1,
                 price: 0,
                 ticketType: ticket.name,
-                ...(isHMFEvent && { country: selectedCountry, state: selectedState }),
+                ...(isHornbillTicket && { country: selectedCountry, state: selectedState, visitorType }),
                 ...((isHFEvent || isHMFEvent) && { selectedDate: selectedHornbillDate }),
               }),
             });
@@ -957,9 +966,10 @@ export default function CheckoutPage() {
                   zone: selectedGeneralZones[item.ticket._id],
                 }),
               })),
-              ...(isHMFEvent && {
+              ...(isHornbillTicket && {
                 country: selectedCountry,
                 state: selectedState,
+                visitorType,
               }),
             },
             ...(!isNuscHomeMatchEvent && appliedCoupon ? { coupon: { code: appliedCoupon.code } } : {}),
@@ -1024,9 +1034,10 @@ export default function CheckoutPage() {
                       zone: selectedGeneralZones[item.ticket._id],
                     }),
                   })),
-                  ...(isHMFEvent && {
+                  ...(isHornbillTicket && {
                     country: selectedCountry,
                     state: selectedState,
+                    visitorType,
                   }),
                 ...(!isNuscHomeMatchEvent && appliedCoupon ? {
                     coupon: {
@@ -1346,63 +1357,44 @@ export default function CheckoutPage() {
         <div className={`max-w-full mx-auto px-4 py-8 sm:max-w-4xl ${isNuscHomeMatchEvent ? "pb-40 lg:pb-8" : ""}`}>
           {currentStep === 1 && (
             <>
-              {/* HMF Country Selection */}
+              {/* Hornbill visitor origin */}
               {(isHFEvent || isHMFEvent) && (
-                <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-5">
-                  <label htmlFor="hornbill-date" className="mb-2 block text-base font-semibold text-gray-900">Choose your festival date *</label>
-                  <p className="mb-3 text-sm text-gray-600">Each ticket is valid for the date selected here.</p>
-                  <Select value={selectedHornbillDate} onValueChange={setSelectedHornbillDate}>
-                    <SelectTrigger id="hornbill-date" className="w-full bg-white"><SelectValue placeholder="Select a date" /></SelectTrigger>
-                    <SelectContent>
-                      {Array.from({ length: (isHMFEvent ? 9 : 10) }, (_, index) => index + (isHMFEvent ? 2 : 1)).map((day) => {
-                        const date = `2026-12-${String(day).padStart(2, "0")}`;
-                        return <SelectItem key={date} value={date}>{`December ${day}, 2026`}</SelectItem>;
-                      })}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-
-              {/* HMF Country Selection */}
-              {isHMFEvent && (
-                <div className="mb-8 p-6 bg-gray-50 rounded-lg">
-                  <h3 className="text-lg font-bold text-gray-900 mb-4">Visitor Information</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="mb-8 rounded-lg bg-gray-50 p-6">
+                  <h3 className="mb-4 text-lg font-bold text-gray-900">Visitor Information</h3>
+                  <div className="mb-4">
+                    <label className="mb-2 block text-sm font-medium text-gray-700">Visitor type *</label>
+                    <Select value={visitorType} onValueChange={(value) => {
+                      setVisitorType(value);
+                      setSelectedCountry(value === 'Local' || value === 'Domestic' ? 'India' : '');
+                      setSelectedState(value === 'Local' ? 'Nagaland' : '');
+                    }}>
+                      <SelectTrigger className="w-full"><SelectValue placeholder="Select Local, Domestic, or International" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Local">Local (Nagaland)</SelectItem>
+                        <SelectItem value="Domestic">Domestic (India)</SelectItem>
+                        <SelectItem value="International">International</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {visitorType === 'Local' && <p className="rounded-md border bg-white p-3 text-sm text-gray-700">Origin: Nagaland, India</p>}
+                  {visitorType === 'Domestic' && (
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Country *</label>
-                      <Select value={selectedCountry} onValueChange={setSelectedCountry}>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select your country" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {sortedCountries.map((country) => (
-                            <SelectItem key={country} value={country}>{country}</SelectItem>
-                          ))}
-                        </SelectContent>
+                      <label className="mb-2 block text-sm font-medium text-gray-700">State or union territory *</label>
+                      <Select value={selectedState} onValueChange={setSelectedState}>
+                        <SelectTrigger className="w-full"><SelectValue placeholder="Select your state" /></SelectTrigger>
+                        <SelectContent>{sortedStates.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
+                  )}
+                  {visitorType === 'International' && (
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">State/Province *</label>
-                      {sortedStates.length > 0 ? (
-                        <Select value={selectedState} onValueChange={setSelectedState}>
-                          <SelectTrigger className="w-full">
-                            <SelectValue placeholder="Select your state" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {sortedStates.map((state) => (
-                              <SelectItem key={state} value={state}>{state}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <Input
-                          placeholder="Enter your state/province"
-                          value={selectedState}
-                          onChange={(e) => setSelectedState(e.target.value)}
-                        />
-                      )}
+                      <label className="mb-2 block text-sm font-medium text-gray-700">Country *</label>
+                      <Select value={selectedCountry} onValueChange={setSelectedCountry}>
+                        <SelectTrigger className="w-full"><SelectValue placeholder="Select your country" /></SelectTrigger>
+                        <SelectContent>{sortedCountries.filter((item) => item !== 'India').map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
+                      </Select>
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
 

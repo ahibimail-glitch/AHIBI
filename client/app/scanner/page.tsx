@@ -16,7 +16,7 @@ export default function ScannerPortalPage() {
   const [checking, setChecking] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [sessionRetry, setSessionRetry] = useState(0);
-  const [eventAssignments, setEventAssignments] = useState<Array<{ event: string; eventTitle: string; canScan: boolean; canIssueWristbands: boolean; canSellOnsite: boolean; canViewCounts: boolean }> | null>(null);
+  const [eventAssignments, setEventAssignments] = useState<Array<{ event: string; eventTitle: string; canScan: boolean; canIssueWristbands: boolean; canSellOnsite: boolean; canViewCounts: boolean; allowedDays?: string[] }> | null>(null);
   const [workMode, setWorkMode] = useState<'scan' | 'box-office'>('scan');
   const [launchTarget, setLaunchTarget] = useState<{ eventId: string; mode: 'scan' | 'box-office'; autoStart: boolean }>({ eventId: '', mode: 'scan', autoStart: false });
 
@@ -166,7 +166,7 @@ export default function ScannerPortalPage() {
       </header>
 
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pt-5">
-        {workMode === 'box-office' && canSellOnsite ? <ScannerBoxOffice token={token} initialEventId={launchTarget.eventId} /> : canScan ? <>
+        {workMode === 'box-office' && canSellOnsite ? <ScannerBoxOffice token={token} initialEventId={launchTarget.eventId} assignments={eventAssignments || []} /> : canScan ? <>
           <QrScanner scannerMode scannerToken={token} onSessionExpired={signOut} initialEventId={launchTarget.eventId} autoStart={launchTarget.autoStart} />
           <p className="mt-3 text-center text-xs leading-5 text-slate-500 sm:mt-4">Scan the ticket QR, check the ticket result, then confirm entry.</p>
         </> : eventAssignments?.some((item) => item.canViewCounts) ? <p className="rounded-xl border border-white/10 bg-slate-900 p-5 text-center text-sm text-slate-300">This account can view the wristband counts shown below.</p> : <p className="rounded-xl border border-white/10 bg-slate-900 p-5 text-center text-sm text-slate-300">No scanning or box-office access has been assigned to this account. Contact an administrator.</p>}
