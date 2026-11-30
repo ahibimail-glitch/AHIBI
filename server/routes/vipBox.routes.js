@@ -3,6 +3,7 @@ const router = express.Router();
 const c = require('../controllers/vipBoxController');
 const { protect, authorize } = require('../middlewares/auth');
 const scannerAuth = require('../middlewares/scannerAuth');
+const vipRepAuth = require('../middlewares/vipRepAuth');
 
 // Rep console (scanner-staff login). One master QR opens it.
 router.post('/console', scannerAuth, c.openConsole);
@@ -23,5 +24,20 @@ router.post('/admin/reset', protect, authorize('admin'), c.resetMatch);
 router.post('/admin/assign', protect, authorize('admin'), c.adminAssign);
 router.post('/admin/add-guest', protect, authorize('admin'), c.adminAddGuest);
 router.post('/admin/remove-guest', protect, authorize('admin'), c.adminRemoveGuest);
+
+
+// Rep logins (per-rep, box-scoped VIP console)
+router.post('/rep/login', c.repLogin);
+router.get('/rep/board', vipRepAuth, c.repBoard);
+router.post('/rep/assign', vipRepAuth, c.repAssign);
+router.post('/rep/add-guest', vipRepAuth, c.repAddGuest);
+router.post('/rep/remove-guest', vipRepAuth, c.repRemoveGuest);
+
+// Admin: manage VIP reps
+router.get('/admin/reps', protect, authorize('admin'), c.listReps);
+router.post('/admin/reps', protect, authorize('admin'), c.createRep);
+router.post('/admin/reps/:id/reset-password', protect, authorize('admin'), c.resetRepPassword);
+router.put('/admin/reps/:id', protect, authorize('admin'), c.updateRep);
+router.delete('/admin/reps/:id', protect, authorize('admin'), c.deleteRep);
 
 module.exports = router;

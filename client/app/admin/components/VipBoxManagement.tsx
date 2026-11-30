@@ -5,6 +5,7 @@ import { getApiUrl } from "@/config";
 
 interface Guest { passRef: string; guestName: string; homeBox: number; currentBox: number | null; present: boolean; isWalkIn: boolean; }
 interface Box { number: number; capacity: number; fixed: boolean; occupants: Guest[]; }
+interface Rep { id: string; name: string; username: string; boxes: number[]; active: boolean; }
 
 export default function VipBoxManagement() {
   const [token, setToken] = useState<string | null>(null);
@@ -16,6 +17,12 @@ export default function VipBoxManagement() {
   const [newBox, setNewBox] = useState<number | "">("");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [reps, setReps] = useState<Rep[]>([]);
+  const [rName, setRName] = useState("");
+  const [rUser, setRUser] = useState("");
+  const [rBoxes, setRBoxes] = useState<number[]>([]);
+  const [cred, setCred] = useState<{ name: string; username: string; password: string; boxes: number[] } | null>(null);
+  const [repBusy, setRepBusy] = useState(false);
 
   useEffect(() => { setToken(localStorage.getItem("admin_token")); }, []);
   const headers = useCallback(() => ({ "Content-Type": "application/json", Authorization: `Bearer ${token}` }), [token]);
@@ -36,6 +43,15 @@ export default function VipBoxManagement() {
 
   useEffect(() => { load(); }, [load]);
 
+  const loadReps = useCallback(async () => {
+    if (!token) return;
+    try {
+      const r = await fetch(getApiUrl("vip-box/admin/reps"), { headers: headers() }).then((x) => x.json());
+      if (r?.success) setReps(r.data);
+    } catch { /* ignore */ }
+  }, [token, headers]);
+  useEffect(() => { loadReps(); }, [loadReps]);
+
   async function api(path: string, method: string, body?: any, ok?: string) {
     setMsg(null); setErr(null);
     try {
@@ -49,6 +65,54 @@ export default function VipBoxManagement() {
   if (!token) return <div className="p-6 text-gray-700">Please sign in to the admin dashboard first.</div>;
   const setGuestField = (ref: string, patch: Partial<Guest>) => setGuests((prev) => prev.map((x) => (x.passRef === ref ? { ...x, ...patch } : x)));
 
+  const repUrl = typeof window !== "undefined" ? `${window.location.origin}/vip-box-rep` : "/vip-box-rep";
+  const toggleRBox = (n: number) => setRBoxes((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n]));
+  const shareText = (c: { username: string; password: string; boxes: number[] }) =>
+    `VIP Box Console login (${matchLabel})\n\nOpen: ${repUrl}\nUsername: ${c.username}\nPassword: ${c.password}\nYour boxes: ${(c.boxes || []).slice().sort((a, b) => a - b).join(", ") || "—"}\n\nSign in and you'll only see your boxes.`;
+
+  async function createRep() {
+    setMsg(null); setErr(null);
+    if (!rName.trim() || !rUser.trim()) { setErr("Rep name and username are required."); return; }
+    setRepBusy(true);
+    try {
+      const res = await fetch(getApiUrl("vip-box/admin/reps"), { method: "POST", headers: headers(), body: JSON.stringify({ name: rName.trim(), username: rUser.trim(), boxes: rBoxes }) });
+      const json = await res.json();
+      if (res.ok && json?.success) { setCred({ name: json.data.rep.name, username: json.data.rep.username, password: json.data.password, boxes: json.data.rep.boxes }); setRName(""); setRUser(""); setRBoxes([]); loadReps(); }
+      else setErr(json?.message || "Could not create rep.");
+    } catch { setErr("Could not create rep."); }
+    finally { setRepBusy(false); }
+  }
+
+  async function resetRepPw(id: string) {
+    setMsg(null); setErr(null);
+    try {
+      const res = await fetch(getApiUrl(`vip-box/admin/reps/${id}/reset-password`), { method: "POST", headers: headers() });
+      const json = await res.json();
+      if (res.ok && json?.success) setCred({ name: json.data.rep.name, username: json.data.rep.username, password: json.data.password, boxes: json.data.rep.boxes });
+      else setErr(json?.message || "Could not reset password.");
+    } catch { setErr("Could not reset password."); }
+  }
+
+  async function saveRep(id: string, patch: Record<string, unknown>, ok?: string) {
+    setMsg(null); setErr(null);
+    try {
+      const res = await fetch(getApiUrl(`vip-box/admin/reps/${id}`), { method: "PUT", headers: headers(), body: JSON.stringify(patch) });
+      const json = await res.json();
+      if (res.ok && json?.success) { if (ok) setMsg(ok); loadReps(); } else setErr(json?.message || "Action failed.");
+    } catch { setErr("Action failed."); }
+  }
+
+  async function removeRep(id: string) {
+    setMsg(null); setErr(null);
+    try {
+      const res = await fetch(getApiUrl(`vip-box/admin/reps/${id}`), { method: "DELETE", headers: headers() });
+      const json = await res.json();
+      if (res.ok && json?.success) { setMsg("Rep removed"); loadReps(); } else setErr(json?.message || "Action failed.");
+    } catch { setErr("Action failed."); }
+  }
+
+
+
   return (
     <div className="p-4 md:p-6">
       <div className="flex items-center justify-between flex-wrap gap-2">
@@ -56,6 +120,7 @@ export default function VipBoxManagement() {
         <div className="flex gap-2 flex-wrap">
           <a href="/vip-box-passes" target="_blank" className="px-4 py-2 rounded-xl bg-gray-900 text-white text-sm font-semibold">Master QR (print)</a>
           <a href="/vip-box-scanner" target="_blank" className="px-4 py-2 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700">Rep console</a>
+          <a href="/vip-box-rep" target="_blank" className="px-4 py-2 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700">Rep login page</a>
           <button onClick={() => confirm("Reset seating + arrivals for a new match? (roster + QR kept)") && api("admin/reset", "POST", { clearWalkIns: true }, "Reset done")} className="px-4 py-2 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700">Reset for new match</button>
         </div>
       </div>
@@ -109,7 +174,80 @@ export default function VipBoxManagement() {
           </tbody>
         </table>
       </div>
+      {/* Reps & logins */}
+      <h2 className="text-lg font-semibold mt-8 mb-2 text-gray-900">Reps &amp; logins</h2>
+      <p className="text-xs text-gray-500 mb-3">Create a login per rep, assign their boxes, then share the username + password. Reps sign in at <span className="font-mono">/vip-box-rep</span> and only see their own boxes.</p>
+
+      <div className="rounded-xl border border-gray-200 p-3 mb-4">
+        <div className="text-sm font-semibold text-gray-800 mb-2">Add a rep</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input value={rName} onChange={(e) => setRName(e.target.value)} placeholder="Rep name" className="rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+          <input value={rUser} onChange={(e) => setRUser(e.target.value.toLowerCase())} placeholder="username" autoCapitalize="none" className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono" />
+          <button onClick={createRep} disabled={repBusy} className="px-4 py-2 rounded-lg bg-gray-900 text-white text-sm font-semibold disabled:opacity-50">{repBusy ? "Creating…" : "Create & get password"}</button>
+        </div>
+        <div className="mt-2 text-xs text-gray-500">Assign boxes:</div>
+        <div className="mt-1 flex flex-wrap gap-1">
+          {boxes.map((b) => (
+            <button key={b.number} type="button" onClick={() => toggleRBox(b.number)} className={`px-2.5 py-1 rounded-lg text-xs border ${rBoxes.includes(b.number) ? "bg-amber-500 border-amber-500 text-black font-semibold" : "border-gray-300 text-gray-600"}`}>Box {b.number}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-gray-200">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50 text-gray-500"><tr>
+            <th className="text-left p-2">Rep</th><th className="text-left p-2">Username</th><th className="text-left p-2">Boxes</th><th className="text-left p-2">Status</th><th className="p-2"></th>
+          </tr></thead>
+          <tbody>
+            {reps.map((r) => (
+              <tr key={r.id} className="border-t border-gray-100 align-top">
+                <td className="p-2 text-gray-900">{r.name}</td>
+                <td className="p-2 font-mono text-gray-700">{r.username}</td>
+                <td className="p-2">
+                  <div className="flex flex-wrap gap-1 max-w-[260px]">
+                    {boxes.map((b) => {
+                      const on = r.boxes.includes(b.number);
+                      return <button key={b.number} onClick={() => saveRep(r.id, { boxes: on ? r.boxes.filter((x) => x !== b.number) : [...r.boxes, b.number] }, "Boxes updated")} className={`px-2 py-0.5 rounded text-[11px] border ${on ? "bg-amber-500 border-amber-500 text-black font-semibold" : "border-gray-300 text-gray-400"}`}>{b.number}</button>;
+                    })}
+                  </div>
+                </td>
+                <td className="p-2">{r.active ? <span className="text-emerald-600">Active</span> : <span className="text-gray-400">Disabled</span>}</td>
+                <td className="p-2">
+                  <div className="flex flex-wrap gap-1 justify-end">
+                    <button onClick={() => resetRepPw(r.id)} className="px-2 py-1 rounded-lg border border-gray-300 text-gray-600 text-xs">Reset password</button>
+                    <button onClick={() => saveRep(r.id, { active: !r.active }, "Updated")} className="px-2 py-1 rounded-lg border border-gray-300 text-gray-600 text-xs">{r.active ? "Disable" : "Enable"}</button>
+                    <button onClick={() => { if (confirm(`Remove ${r.name}?`)) removeRep(r.id); }} className="px-2 py-1 rounded-lg border border-red-200 text-red-500 text-xs">Remove</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {reps.length === 0 && <tr><td colSpan={5} className="p-3 text-gray-400 text-center">No reps yet. Add one above.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
       <p className="text-xs text-gray-400 mt-3">Reps open the console via the master QR, then check in / move guests across boxes (capacity-enforced). Pre-load the full roster here; walk-ins can be added live.</p>
+
+      {cred && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-4" onClick={() => setCred(null)}>
+          <div className="bg-white rounded-2xl p-5 w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-lg font-bold text-gray-900">Login for {cred.name}</h3>
+            <p className="text-xs text-gray-500 mt-1">Save or send this now — the password isn&apos;t shown again. You can reset it anytime.</p>
+            <div className="mt-3 rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm font-mono text-gray-800 break-all">
+              <div>Open: {repUrl}</div>
+              <div>User: {cred.username}</div>
+              <div>Pass: {cred.password}</div>
+              <div>Boxes: {(cred.boxes || []).slice().sort((a, b) => a - b).join(", ") || "—"}</div>
+            </div>
+            <div className="mt-3 flex gap-2">
+              <button onClick={() => { navigator.clipboard?.writeText(shareText(cred)); setMsg("Credentials copied"); }} className="flex-1 px-3 py-2 rounded-lg bg-gray-900 text-white text-sm font-semibold">Copy</button>
+              <a href={`https://wa.me/?text=${encodeURIComponent(shareText(cred))}`} target="_blank" rel="noreferrer" className="flex-1 text-center px-3 py-2 rounded-lg bg-emerald-500 text-white text-sm font-semibold">WhatsApp</a>
+            </div>
+            <button onClick={() => setCred(null)} className="w-full mt-2 px-3 py-2 rounded-lg border border-gray-300 text-gray-600 text-sm">Done</button>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
