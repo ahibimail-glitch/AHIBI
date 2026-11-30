@@ -319,7 +319,7 @@ exports.repSeatLead = async (req, res) => {
     const box = config.boxes.find((x) => x.number === toBox);
     if (!box) return res.status(400).json({ success: false, message: 'Invalid box.' });
     if (box.fixed) return res.status(403).json({ success: false, message: `Box ${box.number} is permanently reserved and can't be changed.` });
-    const lead = await VipBoxPass.findOne({ key: KEY, isWalkIn: false, homeBox: toBox });
+    const lead = await VipBoxPass.findOne({ key: KEY, homeBox: toBox, isWalkIn: { $ne: true } });
     if (!lead) return res.status(404).json({ success: false, message: 'No VIP is set for this box.' });
     const r = await seatGuest({ passRef: lead.passRef, toBox, present: true, actorInfo: repActor(req) });
     if (r.error) return res.status(r.status).json({ success: false, message: r.error });
