@@ -328,11 +328,37 @@ exports.createRep = async (req, res) => {
     if (!/^[a-z0-9._-]{3,}$/.test(username)) return res.status(400).json({ success: false, message: 'Username must be 3+ chars: letters, numbers, . _ - only.' });
     const exists = await VipBoxRep.findOne({ username });
     if (exists) return res.status(409).json({ success: false, message: 'That username is already taken.' });
-    const password = genRepPassword();
+    const custom = (typeof b.password === 'string' && b.password.trim()) ? b.password.trim() : null;
+    if (custom && custom.length < 6) return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+    const password = custom || genRepPassword();
     const passwordHash = await bcrypt.hash(password, 10);
     const rep = await VipBoxRep.create({ key: KEY, name, username, passwordHash, boxes });
     return res.json({ success: true, message: 'Rep created', data: { rep: repView(rep), password } });
   } catch (e) { console.error('[VIP] createRep', e); return res.status(500).json({ success: false, message: 'Failed to create rep.' }); }
+};
+
+exports.createRepsBulk = async (req, res) => {
+  try {
+    const b = req.body || {};
+    const password = typeof b.password === 'string' ? b.password.trim() : '';
+    const list = Array.isArray(b.reps) ? b.reps : [];
+    if (!password || password.length < 6) return res.status(400).json({ success: false, message: 'A shared password (6+ characters) is required.' });
+    if (!list.length) return res.status(400).json({ success: false, message: 'No reps provided.' });
+    const created = []; const skipped = [];
+    for (const item of list) {
+      const name = String((item && item.name) || '').trim();
+      const username = String((item && item.username) || '').trim().toLowerCase();
+      const boxes = Array.isArray(item && item.boxes) ? [...new Set(item.boxes.map(Number).filter((n) => Number.isFinite(n)))] : [];
+      if (!name || !username) { skipped.push({ username: username || '(blank)', reason: 'missing name/username' }); continue; }
+      if (!/^[a-z0-9._-]{3,}$/.test(username)) { skipped.push({ username, reason: 'invalid username' }); continue; }
+      const exists = await VipBoxRep.findOne({ username });
+      if (exists) { skipped.push({ username, reason: 'already exists' }); continue; }
+      const passwordHash = await bcrypt.hash(password, 10);
+      const rep = await VipBoxRep.create({ key: KEY, name, username, passwordHash, boxes });
+      created.push(repView(rep));
+    }
+    return res.json({ success: true, message: `Created ${created.length}, skipped ${skipped.length}`, data: { created, skipped } });
+  } catch (e) { console.error('[VIP] createRepsBulk', e); return res.status(500).json({ success: false, message: 'Bulk create failed.' }); }
 };
 
 exports.resetRepPassword = async (req, res) => {

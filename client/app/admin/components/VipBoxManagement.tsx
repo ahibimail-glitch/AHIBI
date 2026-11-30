@@ -23,6 +23,9 @@ export default function VipBoxManagement() {
   const [rBoxes, setRBoxes] = useState<number[]>([]);
   const [cred, setCred] = useState<{ name: string; username: string; password: string; boxes: number[] } | null>(null);
   const [repBusy, setRepBusy] = useState(false);
+  const [rPass, setRPass] = useState("");
+  const [bulkPass, setBulkPass] = useState("");
+  const [bulkText, setBulkText] = useState("");
 
   useEffect(() => { setToken(localStorage.getItem("admin_token")); }, []);
   const headers = useCallback(() => ({ "Content-Type": "application/json", Authorization: `Bearer ${token}` }), [token]);
@@ -75,11 +78,32 @@ export default function VipBoxManagement() {
     if (!rName.trim() || !rUser.trim()) { setErr("Rep name and username are required."); return; }
     setRepBusy(true);
     try {
-      const res = await fetch(getApiUrl("vip-box/admin/reps"), { method: "POST", headers: headers(), body: JSON.stringify({ name: rName.trim(), username: rUser.trim(), boxes: rBoxes }) });
+      const res = await fetch(getApiUrl("vip-box/admin/reps"), { method: "POST", headers: headers(), body: JSON.stringify({ name: rName.trim(), username: rUser.trim(), boxes: rBoxes, password: rPass.trim() || undefined }) });
       const json = await res.json();
-      if (res.ok && json?.success) { setCred({ name: json.data.rep.name, username: json.data.rep.username, password: json.data.password, boxes: json.data.rep.boxes }); setRName(""); setRUser(""); setRBoxes([]); loadReps(); }
+      if (res.ok && json?.success) { setCred({ name: json.data.rep.name, username: json.data.rep.username, password: json.data.password, boxes: json.data.rep.boxes }); setRName(""); setRUser(""); setRBoxes([]); setRPass(""); loadReps(); }
       else setErr(json?.message || "Could not create rep.");
     } catch { setErr("Could not create rep."); }
+    finally { setRepBusy(false); }
+  }
+
+  async function createBulk() {
+    setMsg(null); setErr(null);
+    if (!bulkPass.trim()) { setErr("Enter the shared password first."); return; }
+    const reps = bulkText.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+      const parts = l.split(",").map((x) => x.trim());
+      return { name: parts[0] || "", username: (parts[1] || "").toLowerCase(), boxes: parts.slice(2).map((x) => Number(x)).filter((n) => Number.isFinite(n)) };
+    });
+    if (!reps.length) { setErr("Add at least one rep line."); return; }
+    setRepBusy(true);
+    try {
+      const res = await fetch(getApiUrl("vip-box/admin/reps/bulk"), { method: "POST", headers: headers(), body: JSON.stringify({ password: bulkPass.trim(), reps }) });
+      const json = await res.json();
+      if (res.ok && json?.success) {
+        const sk = json.data.skipped || [];
+        setMsg(`Created ${json.data.created.length}` + (sk.length ? `, skipped ${sk.length}: ${sk.map((x: { username: string; reason: string }) => `${x.username} (${x.reason})`).join(", ")}` : ""));
+        setBulkText(""); loadReps();
+      } else setErr(json?.message || "Bulk create failed.");
+    } catch { setErr("Bulk create failed."); }
     finally { setRepBusy(false); }
   }
 
@@ -183,6 +207,7 @@ export default function VipBoxManagement() {
         <div className="flex flex-wrap items-center gap-2">
           <input value={rName} onChange={(e) => setRName(e.target.value)} placeholder="Rep name" className="rounded-lg border border-gray-300 px-3 py-2 text-sm" />
           <input value={rUser} onChange={(e) => setRUser(e.target.value.toLowerCase())} placeholder="username" autoCapitalize="none" className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono" />
+          <input value={rPass} onChange={(e) => setRPass(e.target.value)} placeholder="password (optional)" className="rounded-lg border border-gray-300 px-3 py-2 text-sm" />
           <button onClick={createRep} disabled={repBusy} className="px-4 py-2 rounded-lg bg-gray-900 text-white text-sm font-semibold disabled:opacity-50">{repBusy ? "Creating…" : "Create & get password"}</button>
         </div>
         <div className="mt-2 text-xs text-gray-500">Assign boxes:</div>
@@ -191,6 +216,17 @@ export default function VipBoxManagement() {
             <button key={b.number} type="button" onClick={() => toggleRBox(b.number)} className={`px-2.5 py-1 rounded-lg text-xs border ${rBoxes.includes(b.number) ? "bg-amber-500 border-amber-500 text-black font-semibold" : "border-gray-300 text-gray-600"}`}>Box {b.number}</button>
           ))}
         </div>
+      </div>
+
+      {/* Bulk add (shared password) */}
+      <div className="rounded-xl border border-gray-200 p-3 mb-4">
+        <div className="text-sm font-semibold text-gray-800 mb-2">Bulk add (shared password)</div>
+        <div className="flex flex-wrap items-center gap-2 mb-2">
+          <input value={bulkPass} onChange={(e) => setBulkPass(e.target.value)} placeholder="Shared password for all reps" className="rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+          <button onClick={createBulk} disabled={repBusy} className="px-4 py-2 rounded-lg bg-gray-900 text-white text-sm font-semibold disabled:opacity-50">{repBusy ? "Creating…" : "Create all"}</button>
+        </div>
+        <textarea value={bulkText} onChange={(e) => setBulkText(e.target.value)} rows={6} placeholder={"One rep per line:  Name, username, box\nFirstname, firstname, 1"} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono" />
+        <p className="text-[11px] text-gray-400 mt-1">Per line: <span className="font-mono">Name, username, box</span>. Multiple boxes: add more numbers (<span className="font-mono">Sam, sam, 1, 2</span>). Existing usernames are skipped. All get the shared password above.</p>
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-gray-200">

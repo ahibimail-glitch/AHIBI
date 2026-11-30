@@ -36,6 +36,7 @@ router.post('/rep/remove-guest', vipRepAuth, c.repRemoveGuest);
 // Admin: manage VIP reps
 router.get('/admin/reps', protect, authorize('admin'), c.listReps);
 router.post('/admin/reps', protect, authorize('admin'), c.createRep);
+router.post('/admin/reps/bulk', protect, authorize('admin'), c.createRepsBulk);
 router.post('/admin/reps/:id/reset-password', protect, authorize('admin'), c.resetRepPassword);
 router.put('/admin/reps/:id', protect, authorize('admin'), c.updateRep);
 router.delete('/admin/reps/:id', protect, authorize('admin'), c.deleteRep);
