@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
+import jsQR from "jsqr";
 import { getApiUrl } from "@/config";
 
-interface Guest { passRef: string; guestName: string; homeBox: number; currentBox: number | null; present: boolean; isWalkIn: boolean; }
-interface Box { number: number; capacity: number; fixed: boolean; occupants: Guest[]; }
-interface RepInfo { id: string; name: string; username: string; boxes: number[]; active: boolean; }
-interface Board { matchLabel: string; boxes: Box[]; guests: Guest[]; myBoxes: number[]; rep?: RepInfo; }
+interface Box { number: number; capacity: number; fixed: boolean; count: number; lead: string | null; }
+interface Totals { openCount: number; openCapacity: number; boxesOpen: number; boxesFull: number; seatsLeft: number; }
+interface Board { matchLabel: string; boxes: Box[]; totals: Totals; who?: string; }
 
 const TOKEN_KEY = "vipbox_rep_token";
 
-export default function VipRepConsolePage() {
+export default function VipRepBoardPage() {
   const [token, setToken] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -18,15 +18,27 @@ export default function VipRepConsolePage() {
   const [loggingIn, setLoggingIn] = useState(false);
 
   const [data, setData] = useState<Board | null>(null);
-  const [repName, setRepName] = useState<string>("");
-  const [msg, setMsg] = useState<string | null>(null);
+  const [who, setWho] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  const [newName, setNewName] = useState("");
-  const [newBox, setNewBox] = useState<number | "">("");
+  const [busyBox, setBusyBox] = useState<number | null>(null);
+
+  const [scanning, setScanning] = useState(false);
+  const [manual, setManual] = useState("");
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const scanBusy = useRef(false);
 
   useEffect(() => { setToken(localStorage.getItem(TOKEN_KEY)); }, []);
 
   const signOut = useCallback(() => { localStorage.removeItem(TOKEN_KEY); setToken(null); setData(null); }, []);
+
+  const stopCamera = useCallback(() => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    const v = videoRef.current;
+    if (v?.srcObject) (v.srcObject as MediaStream).getTracks().forEach((t) => t.stop());
+    setScanning(false);
+  }, []);
 
   const loadBoard = useCallback(async (tkn: string) => {
     setErr(null);
@@ -34,9 +46,9 @@ export default function VipRepConsolePage() {
       const res = await fetch(getApiUrl("vip-box/rep/board"), { headers: { Authorization: `Bearer ${tkn}` } });
       if (res.status === 401) { localStorage.removeItem(TOKEN_KEY); setToken(null); setData(null); return; }
       const json = await res.json();
-      if (json?.success) { setData(json.data); if (json.data?.rep?.name) setRepName(json.data.rep.name); }
-      else setErr(json?.message || "Could not load your boxes.");
-    } catch { setErr("Could not load your boxes."); }
+      if (json?.success) { setData(json.data); if (json.data?.who) setWho(json.data.who); }
+      else setErr(json?.message || "Could not load the board.");
+    } catch { setErr("Could not load the board."); }
   }, []);
 
   useEffect(() => { if (token) loadBoard(token); }, [token, loadBoard]);
@@ -48,34 +60,89 @@ export default function VipRepConsolePage() {
       const json = await res.json();
       if (res.ok && json?.success && json.data?.token) {
         localStorage.setItem(TOKEN_KEY, json.data.token);
-        setToken(json.data.token); setData(json.data); if (json.data?.rep?.name) setRepName(json.data.rep.name);
-        setPassword("");
+        setToken(json.data.token); setData(json.data); setWho(json.data.who || ""); setPassword("");
       } else setLoginErr(json?.message || "Login failed.");
     } catch { setLoginErr("Login failed."); }
     finally { setLoggingIn(false); }
   }
 
-  async function act(path: string, body: Record<string, unknown>, okMsg?: string) {
-    if (!token) return;
-    setErr(null); setMsg(null);
+  const openByCode = useCallback(async (code: string) => {
+    if (scanBusy.current) return; scanBusy.current = true; setLoginErr(null);
     try {
-      const res = await fetch(getApiUrl(`vip-box/rep/${path}`), { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+      const res = await fetch(getApiUrl("vip-box/rep/scan"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: code }) });
+      const json = await res.json();
+      if (res.ok && json?.success && json.data?.token) {
+        localStorage.setItem(TOKEN_KEY, json.data.token);
+        stopCamera();
+        setToken(json.data.token); setData(json.data); setWho(json.data.who || "Scanned in");
+      } else setLoginErr(json?.message || "Invalid QR code.");
+    } catch { setLoginErr("Could not open board."); }
+    finally { setTimeout(() => (scanBusy.current = false), 800); }
+  }, [stopCamera]);
+
+  const tick = useCallback(() => {
+    const video = videoRef.current, canvas = canvasRef.current;
+    if (video && canvas && video.readyState === video.HAVE_ENOUGH_DATA) {
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(img.data, img.width, img.height);
+        if (code?.data) { void openByCode(code.data.trim()); return; }
+      }
+    }
+    rafRef.current = requestAnimationFrame(tick);
+  }, [openByCode]);
+
+  async function startCamera() {
+    setLoginErr(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play(); setScanning(true); rafRef.current = requestAnimationFrame(tick); }
+    } catch { setLoginErr("Could not access camera. Enter the code manually."); }
+  }
+  useEffect(() => () => stopCamera(), [stopCamera]);
+
+  async function adjust(box: number, dir: "inc" | "dec") {
+    if (!token) return;
+    setErr(null); setBusyBox(box);
+    try {
+      const res = await fetch(getApiUrl(`vip-box/rep/box/${dir}`), { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ box }) });
       if (res.status === 401) { signOut(); return; }
       const json = await res.json();
-      if (res.ok && json?.success) { setData(json.data); if (okMsg) setMsg(okMsg); }
+      if (res.ok && json?.success) setData(json.data);
       else setErr(json?.message || "Action failed.");
     } catch { setErr("Action failed."); }
+    finally { setBusyBox(null); }
   }
 
-  const boxFull = (b: Box, g: Guest) => b.occupants.filter((o) => o.passRef !== g.passRef).length >= b.capacity;
-
+  // ---------- Entry (scan or login) ----------
   if (!token) {
     return (
-      <div className="min-h-screen bg-neutral-950 text-white flex items-center justify-center px-6">
+      <div className="min-h-screen bg-neutral-950 text-white flex items-center justify-center px-6 py-10">
         <div className="w-full max-w-sm">
-          <h1 className="text-xl font-bold">VIP Box — Rep Login</h1>
-          <p className="text-white/50 text-sm mt-1">Sign in with the username and password you were given.</p>
-          <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username" autoCapitalize="none" autoCorrect="off" className="w-full mt-4 rounded-lg bg-black/40 border border-white/20 px-3 py-2" />
+          <h1 className="text-xl font-bold">VIP Box — Rep Access</h1>
+          <p className="text-white/50 text-sm mt-1">Scan the VIP QR, or sign in with your username and password.</p>
+
+          <div className="mt-5 rounded-2xl border border-white/15 bg-black/30 overflow-hidden">
+            <video ref={videoRef} className={`w-full aspect-square object-cover bg-black ${scanning ? "" : "hidden"}`} muted playsInline />
+            <canvas ref={canvasRef} className="hidden" />
+            <div className="p-3">
+              {!scanning
+                ? <button onClick={startCamera} className="w-full rounded-xl bg-amber-500 text-black py-3 font-semibold">Scan VIP QR</button>
+                : <button onClick={stopCamera} className="w-full rounded-xl border border-white/20 py-3 font-semibold">Stop camera</button>}
+            </div>
+          </div>
+
+          <div className="mt-3 flex gap-2">
+            <input value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="NUSCVIP-… (code)" className="flex-1 rounded-lg bg-black/40 border border-white/20 px-3 py-2 text-sm" />
+            <button onClick={() => manual.trim() && openByCode(manual.trim())} className="px-4 rounded-lg bg-white/10 border border-white/20 text-sm font-semibold">Open</button>
+          </div>
+
+          <div className="my-5 flex items-center gap-3 text-white/30 text-xs"><div className="h-px flex-1 bg-white/15" />OR SIGN IN<div className="h-px flex-1 bg-white/15" /></div>
+
+          <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username" autoCapitalize="none" autoCorrect="off" className="w-full rounded-lg bg-black/40 border border-white/20 px-3 py-2" />
           <input value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && username.trim() && password && login()} placeholder="Password" type="password" className="w-full mt-3 rounded-lg bg-black/40 border border-white/20 px-3 py-2" />
           {loginErr && <p className="text-red-400 text-sm mt-2">{loginErr}</p>}
           <button onClick={login} disabled={loggingIn || !username.trim() || !password} className="w-full mt-4 rounded-xl bg-amber-500 text-black py-2.5 font-semibold disabled:opacity-50">{loggingIn ? "Signing in…" : "Sign in"}</button>
@@ -88,7 +155,7 @@ export default function VipRepConsolePage() {
     return (
       <div className="min-h-screen bg-neutral-950 text-white flex items-center justify-center px-6">
         <div className="text-center">
-          <p className="text-white/60">Loading your boxes…</p>
+          <p className="text-white/60">Loading the board…</p>
           {err && <p className="mt-3 text-red-400">{err}</p>}
           <button onClick={signOut} className="mt-4 text-xs text-white/50 underline">Sign out</button>
         </div>
@@ -96,72 +163,73 @@ export default function VipRepConsolePage() {
     );
   }
 
-  const noBoxes = false;
+  const t = data.totals;
+  const pct = t.openCapacity > 0 ? Math.round((t.openCount / t.openCapacity) * 100) : 0;
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-white px-4 py-6">
+    <div className="min-h-screen bg-neutral-950 text-white px-4 py-5">
       <div className="max-w-md mx-auto">
-        <div className="flex items-center justify-between">
+        <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-lg font-bold">{data.matchLabel} — VIP</h1>
-            <p className="text-[11px] text-white/50">{repName ? `${repName} · ` : ""}All boxes</p>
+            <h1 className="text-lg font-bold leading-tight">{data.matchLabel}</h1>
+            <p className="text-[11px] text-white/50">VIP Boxes{who ? ` · ${who}` : ""}</p>
           </div>
           <div className="flex items-center gap-3">
             <button onClick={() => token && loadBoard(token)} className="text-xs text-white/50 underline">Refresh</button>
             <button onClick={signOut} className="text-xs text-white/50 underline">Sign out</button>
           </div>
         </div>
-        {err && <p className="mt-3 text-red-400">{err}</p>}
-        {msg && <p className="mt-3 text-emerald-400">{msg}</p>}
+        {err && <p className="mt-3 text-red-400 text-sm">{err}</p>}
 
-        {noBoxes && <p className="mt-6 text-white/60 text-sm">No boxes are assigned to you yet. Ask the admin to assign your boxes, then refresh.</p>}
+        {/* Analytics */}
+        <div className="grid grid-cols-3 gap-2 mt-4">
+          <div className="rounded-xl border border-white/15 bg-white/5 p-3 text-center">
+            <div className="text-2xl font-bold">{t.openCount}<span className="text-sm text-white/40">/{t.openCapacity}</span></div>
+            <div className="text-[10px] uppercase tracking-wide text-white/40 mt-0.5">People in</div>
+          </div>
+          <div className="rounded-xl border border-white/15 bg-white/5 p-3 text-center">
+            <div className="text-2xl font-bold text-emerald-400">{t.seatsLeft}</div>
+            <div className="text-[10px] uppercase tracking-wide text-white/40 mt-0.5">Seats left</div>
+          </div>
+          <div className="rounded-xl border border-white/15 bg-white/5 p-3 text-center">
+            <div className="text-2xl font-bold text-amber-400">{t.boxesFull}<span className="text-sm text-white/40">/{t.boxesOpen}</span></div>
+            <div className="text-[10px] uppercase tracking-wide text-white/40 mt-0.5">Boxes full</div>
+          </div>
+        </div>
+        <div className="mt-2 h-1.5 w-full rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-amber-500" style={{ width: `${pct}%` }} /></div>
 
-        {!noBoxes && (
-          <>
-            {/* Box summary */}
-            <div className="grid grid-cols-2 gap-2 mt-4">
-              {data.boxes.map((b) => (
-                <div key={b.number} className={`rounded-xl border p-2 ${b.occupants.length >= b.capacity ? "border-red-500/40 bg-red-500/5" : "border-white/15 bg-white/5"}`}>
-                  <div className="flex justify-between"><span className="font-bold">Box {b.number}</span><span className="text-xs text-white/50">{b.occupants.length}/{b.capacity}{b.fixed ? " · fixed" : ""}</span></div>
-                  <div className="text-[11px] text-white/60 mt-1 min-h-[14px]">{b.occupants.map((o) => o.guestName).join(", ")}</div>
-                </div>
-              ))}
-            </div>
-
-            {/* Add walk-in */}
-            <div className="mt-5 rounded-xl border border-white/15 p-3">
-              <div className="text-sm font-semibold mb-2">+ Add guest (walk-in)</div>
-              <div className="flex gap-2">
-                <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Guest name" className="flex-1 rounded-lg bg-black/40 border border-white/20 px-3 py-2" />
-                <select value={newBox} onChange={(e) => setNewBox(e.target.value ? Number(e.target.value) : "")} className="rounded-lg bg-black/40 border border-white/20 px-2 py-2 text-sm">
-                  <option value="">Box…</option>
-                  {data.boxes.map((b) => <option key={b.number} value={b.number} disabled={b.occupants.length >= b.capacity}>Box {b.number} ({b.occupants.length}/{b.capacity})</option>)}
-                </select>
-                <button onClick={() => { if (newName.trim() && newBox) { act("add-guest", { name: newName.trim(), toBox: newBox }, "Guest added"); setNewName(""); setNewBox(""); } }} className="px-4 rounded-lg bg-amber-500 text-black font-semibold">Add</button>
-              </div>
-            </div>
-
-            {/* Guest roster */}
-            <div className="mt-5 space-y-2">
-              {data.guests.map((g) => (
-                <div key={g.passRef} className="rounded-xl border border-white/15 bg-white/5 p-3 flex items-center gap-2">
-                  <div className="flex-1">
-                    <div className="font-semibold">{g.guestName}{g.isWalkIn ? <span className="text-[10px] text-amber-400 ml-1">walk-in</span> : ""}</div>
-                    <div className="text-[11px] text-white/50">home box {g.homeBox} · {g.present && g.currentBox ? `in Box ${g.currentBox}` : "not arrived"}</div>
+        {/* Boxes */}
+        <div className="mt-4 space-y-2.5">
+          {data.boxes.map((b) => {
+            const full = !b.fixed && b.count >= b.capacity;
+            const fillPct = b.capacity > 0 ? Math.round((b.count / b.capacity) * 100) : 0;
+            return (
+              <div key={b.number} className={`rounded-2xl border p-3 ${b.fixed ? "border-white/10 bg-white/[0.03]" : full ? "border-red-500/40 bg-red-500/5" : "border-white/15 bg-white/5"}`}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-bold">Box {b.number}{b.fixed && <span className="ml-2 text-[10px] uppercase tracking-wide text-white/40">reserved</span>}{full && <span className="ml-2 text-[10px] uppercase tracking-wide text-red-400">full</span>}</div>
+                    <div className="text-[11px] text-white/50">{b.fixed ? "Permanently booked" : (b.lead ? `VIP: ${b.lead}` : "No VIP assigned")}</div>
                   </div>
-                  <select value={g.present && g.currentBox ? String(g.currentBox) : ""}
-                    onChange={(e) => act("assign", { passRef: g.passRef, toBox: e.target.value ? Number(e.target.value) : null, present: !!e.target.value })}
-                    className="rounded-lg bg-black/40 border border-white/20 px-2 py-2 text-sm">
-                    <option value="">Not arrived</option>
-                    {data.boxes.map((b) => <option key={b.number} value={b.number} disabled={boxFull(b, g)}>Box {b.number} ({b.occupants.length}/{b.capacity})</option>)}
-                  </select>
-                  <button onClick={() => act("remove-guest", { passRef: g.passRef }, "Removed")} className="w-8 h-8 rounded-lg border border-white/20 text-white/50" title="Remove / unseat">×</button>
+                  <div className="text-right">
+                    <div className="text-xl font-bold tabular-nums">{b.fixed ? "—" : b.count}<span className="text-sm text-white/40">{b.fixed ? "" : `/${b.capacity}`}</span></div>
+                  </div>
                 </div>
-              ))}
-              {data.guests.length === 0 && <p className="text-white/40 text-sm">No guests in your boxes yet.</p>}
-            </div>
-          </>
-        )}
+
+                {!b.fixed && (
+                  <>
+                    <div className="mt-2 h-1.5 w-full rounded-full bg-white/10 overflow-hidden"><div className={`h-full ${full ? "bg-red-500" : "bg-amber-500"}`} style={{ width: `${fillPct}%` }} /></div>
+                    <div className="mt-3 flex items-center gap-3">
+                      <button onClick={() => adjust(b.number, "dec")} disabled={busyBox === b.number || b.count <= 0} className="w-12 h-12 rounded-xl border border-white/20 text-2xl font-bold disabled:opacity-30 active:bg-white/10">−</button>
+                      <div className="flex-1 text-center text-sm text-white/50">{full ? "Box is full" : `${b.capacity - b.count} seat${b.capacity - b.count === 1 ? "" : "s"} left`}</div>
+                      <button onClick={() => adjust(b.number, "inc")} disabled={busyBox === b.number || full} className="w-12 h-12 rounded-xl bg-amber-500 text-black text-2xl font-bold disabled:opacity-30 active:brightness-90">+</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-4 text-[11px] text-white/30 text-center">Tap + as each guest arrives. Box fills to capacity, then locks. Box 2 is permanently reserved.</p>
       </div>
     </div>
   );

@@ -28,10 +28,10 @@ router.post('/admin/remove-guest', protect, authorize('admin'), c.adminRemoveGue
 
 // Rep logins (per-rep, box-scoped VIP console)
 router.post('/rep/login', c.repLogin);
+router.post('/rep/scan', c.repScan);
 router.get('/rep/board', vipRepAuth, c.repBoard);
-router.post('/rep/assign', vipRepAuth, c.repAssign);
-router.post('/rep/add-guest', vipRepAuth, c.repAddGuest);
-router.post('/rep/remove-guest', vipRepAuth, c.repRemoveGuest);
+router.post('/rep/box/inc', vipRepAuth, c.repInc);
+router.post('/rep/box/dec', vipRepAuth, c.repDec);
 
 // Admin: manage VIP reps
 router.get('/admin/reps', protect, authorize('admin'), c.listReps);

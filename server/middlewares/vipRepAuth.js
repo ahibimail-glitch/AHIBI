@@ -10,7 +10,14 @@ module.exports = async function vipRepAuth(req, res, next) {
   }
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    if (decoded.role !== 'viprep' || !decoded.id) {
+    if (decoded.role !== 'viprep') {
+      return res.status(403).json({ success: false, message: 'Rep access required.' });
+    }
+    if (decoded.scan === true) {
+      req.vipRep = { _id: null, name: 'Scanned in', scan: true };
+      return next();
+    }
+    if (!decoded.id) {
       return res.status(403).json({ success: false, message: 'Rep access required.' });
     }
     const rep = await VipBoxRep.findById(decoded.id);
