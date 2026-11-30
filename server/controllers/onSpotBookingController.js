@@ -4,6 +4,7 @@ const Event = require('../models/Event');
 const nuscInventory = require('../services/nuscHomeMatchInventoryService');
 const WristbandAssignment = require('../models/WristbandAssignment');
 const { WristbandError, issueWristbands } = require('../services/wristbandService');
+const { festivalDates } = require('../services/hornbillFestivalAccess');
 
 const PAYMENT_METHODS = new Set(['Cash', 'UPI', 'Card']);
 
@@ -188,6 +189,10 @@ exports.createBooking = async (req, res) => {
   const customerPhone = String(req.body?.customerPhone || '').trim();
   const customerEmail = String(req.body?.customerEmail || '').trim().toLowerCase();
   const zone = String(req.body?.zone || '').trim();
+  const visitorType = String(req.body?.visitorType || '').trim();
+  const country = String(req.body?.country || '').trim();
+  const state = String(req.body?.state || '').trim();
+  const selectedDate = String(req.body?.selectedDate || '').trim();
   const modeOfPayment = String(req.body?.modeOfPayment || '').trim();
   const quantity = Number(req.body?.quantity);
   const requestId = String(req.get('Idempotency-Key') || req.body?.requestId || '').trim();
@@ -247,6 +252,10 @@ exports.createBooking = async (req, res) => {
           (priorBooking.customerEmail || '') === customerEmail &&
           (priorBooking.nuscGeneralZone || '') === zone &&
           priorBooking.modeOfPayment === modeOfPayment &&
+          (priorBooking.visitorType || '') === visitorType &&
+          (priorBooking.country || '') === country &&
+          (priorBooking.state || '') === state &&
+          (!selectedDate || (priorBooking.selectedDate && new Date(priorBooking.selectedDate.getTime() + 330 * 60 * 1000).toISOString().slice(0, 10) === selectedDate)) &&
           priorBooking.quantity === quantity;
         if (!matchesRequest) {
           throw new OnSpotBookingError('This request ID already belongs to a different booking. Start a new booking.', 409, 'REQUEST_ID_CONFLICT');
@@ -273,6 +282,15 @@ exports.createBooking = async (req, res) => {
       }
       if (event.status !== 'approved') {
         throw new OnSpotBookingError('This event is not open for on-spot sales.', 409, 'EVENT_NOT_AVAILABLE');
+      }
+
+      const festivalDays = festivalDates(event);
+      if (festivalDays.length) {
+        if (!festivalDays.includes(selectedDate)) throw new OnSpotBookingError('Choose a valid date for this Hornbill festival.', 400, 'FESTIVAL_DATE_REQUIRED');
+        if (!['Local', 'Domestic', 'International'].includes(visitorType)) throw new OnSpotBookingError('Choose whether the customer is Local, Domestic, or International.', 400, 'VISITOR_TYPE_REQUIRED');
+        if (visitorType === 'Local' && (country !== 'India' || state !== 'Nagaland')) throw new OnSpotBookingError('Local visitors should be recorded as Nagaland, India.', 400, 'VISITOR_ORIGIN_INVALID');
+        if (visitorType === 'Domestic' && (country !== 'India' || !state || state.length > 100)) throw new OnSpotBookingError('Choose the customer’s state in India.', 400, 'VISITOR_ORIGIN_INVALID');
+        if (visitorType === 'International' && (!country || country === 'India' || country.length > 100)) throw new OnSpotBookingError('Enter the customer’s country.', 400, 'VISITOR_ORIGIN_INVALID');
       }
 
       const cutoff = event.bookingEndTime || event.endDate;
@@ -386,6 +404,7 @@ exports.createBooking = async (req, res) => {
         customerName,
         customerPhone,
         ...(customerEmail ? { customerEmail } : {}),
+        ...(festivalDays.length ? { selectedDate: new Date(`${selectedDate}T12:00:00+05:30`), visitorType, country, ...(state ? { state } : {}) } : {}),
         ticketType: ticketTypeName,
         ticketTypeId: ticketType._id,
         quantity,

@@ -245,6 +245,8 @@ router.post("/", auth.protect, async (req, res) => {
       ticketType,
       country,
       state,
+      visitorType,
+      selectedDate,
       customerName,
       customerPhone,
       eventSnapshotStartDate,
@@ -265,6 +267,15 @@ router.post("/", auth.protect, async (req, res) => {
     //console.log("Event:", event);
     if (!isEvent) {
       return res.status(404).json({ message: "Event not found" });
+    }
+
+    const festivalDayOptions = festivalDates(isEvent);
+    if (festivalDayOptions.length) {
+      if (!festivalDayOptions.includes(String(selectedDate || ''))) return res.status(400).json({ message: 'Choose a valid date for this Hornbill festival.' });
+      if (!['Local', 'Domestic', 'International'].includes(visitorType)) return res.status(400).json({ message: 'Choose Local, Domestic, or International visitor type.' });
+      if (visitorType === 'Local' && (country !== 'India' || state !== 'Nagaland')) return res.status(400).json({ message: 'Local visitors should be recorded as Nagaland, India.' });
+      if (visitorType === 'Domestic' && (country !== 'India' || !state)) return res.status(400).json({ message: 'Select the customer’s state in India.' });
+      if (visitorType === 'International' && (!country || country === 'India')) return res.status(400).json({ message: 'Select the customer’s country.' });
     }
 
     // Enforce booking cutoff (bookingEndTime overrides endDate)
@@ -362,6 +373,8 @@ router.post("/", auth.protect, async (req, res) => {
       // Add country/state for HMF events
       ...(country && { country: country }),
       ...(state && { state: state }),
+      ...(visitorType && { visitorType }),
+      ...(selectedDate && { selectedDate: new Date(`${selectedDate}T12:00:00+05:30`) }),
     });
 
     // Save booking

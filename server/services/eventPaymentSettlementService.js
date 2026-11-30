@@ -975,6 +975,7 @@ async function settleCapturedPayment({ razorpay, orderId, paymentId, orderIntent
             qrCode,
             ...(currentPending.bookingDetails.country ? { country: currentPending.bookingDetails.country } : {}),
             ...(currentPending.bookingDetails.state ? { state: currentPending.bookingDetails.state } : {}),
+            ...(currentPending.bookingDetails.visitorType ? { visitorType: currentPending.bookingDetails.visitorType } : {}),
           });
           await booking.save({ session });
           allBookings.push(booking);

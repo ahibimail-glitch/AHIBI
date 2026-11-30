@@ -4,12 +4,17 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 
 type TicketType = { _id: string; name: string; price: number; zones?: { name: string; onlineAvailable?: number; onlineSoldOut?: boolean }[] };
 type EventItem = { _id: string; title: string; wristbandTrackingEnabled?: boolean; ticketTypes: TicketType[] };
+type StaffAssignment = { event: string; allowedDays?: string[] };
 type SoldBooking = { _id: string; ticketType: string; quantity: number; total: number };
 type Wristband = { bandCode: string; color: string; ticketType: string; ticketUnitIndex: number };
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+const INDIAN_STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu and Kashmir','Ladakh','Puducherry','Chandigarh'];
+function festivalDays(event?: EventItem): string[] { const label = (event?.title || '').toLowerCase(); if (!label.includes('hornbill') || !label.includes('festival')) return []; const first = label.includes('music') ? 2 : 1; return Array.from({ length: 11 - first }, (_, index) => '2026-12-' + String(first + index).padStart(2, '0')); }
+function dateLabel(date: string) { return new Date(date + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }); }
+function allowedDaysFor(event: EventItem | undefined, assignments: StaffAssignment[]) { const days = festivalDays(event); const assignment = assignments.find((item) => item.event === event?._id); return days.filter((day) => !Array.isArray(assignment?.allowedDays) || !assignment.allowedDays.length || assignment.allowedDays.includes(day)); }
 
-export default function ScannerBoxOffice({ token, initialEventId = '' }: { token: string; initialEventId?: string }) {
+export default function ScannerBoxOffice({ token, initialEventId = '', assignments = [] }: { token: string; initialEventId?: string; assignments?: StaffAssignment[] }) {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [eventId, setEventId] = useState('');
   const [ticketTypeId, setTicketTypeId] = useState('');
@@ -18,6 +23,10 @@ export default function ScannerBoxOffice({ token, initialEventId = '' }: { token
   const [phone, setPhone] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [payment, setPayment] = useState('Cash');
+  const [selectedDate, setSelectedDate] = useState('');
+  const [visitorType, setVisitorType] = useState('');
+  const [country, setCountry] = useState('');
+  const [state, setState] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [booking, setBooking] = useState<SoldBooking | null>(null);
@@ -27,6 +36,9 @@ export default function ScannerBoxOffice({ token, initialEventId = '' }: { token
   const selectedEvent = events.find((item) => item._id === eventId);
   const selectedTicket = selectedEvent?.ticketTypes.find((item) => item._id === ticketTypeId);
   const requiresZone = (selectedTicket?.zones?.length || 0) > 0;
+  const allFestivalDays = festivalDays(selectedEvent);
+  const allowedFestivalDays = allowedDaysFor(selectedEvent, assignments);
+  const requiresVisitorOrigin = allFestivalDays.length > 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -44,13 +56,14 @@ export default function ScannerBoxOffice({ token, initialEventId = '' }: { token
         setEventId(chosenEvent?._id || '');
         setTicketTypeId(chosenEvent?.ticketTypes?.[0]?._id || '');
         setZone('');
+        setSelectedDate(allowedDaysFor(chosenEvent, assignments)[0] || '');
         if (initialEventId && !initialEvent) setError('This event is not assigned to your box-office account. Ask an administrator to update your access.');
       })
       .catch((loadError) => {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : 'Could not load events.');
       });
     return () => { cancelled = true; };
-  }, [token, initialEventId]);
+  }, [token, initialEventId, assignments]);
 
   const sell = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -70,6 +83,7 @@ export default function ScannerBoxOffice({ token, initialEventId = '' }: { token
         body: JSON.stringify({
           eventId, ticketTypeId, customerName: name, customerPhone: phone,
           quantity, modeOfPayment: payment, ...(zone ? { zone } : {}),
+          ...(requiresVisitorOrigin ? { selectedDate, visitorType, country, state } : {}),
         }),
       });
       responseReceived = true;
@@ -119,6 +133,8 @@ export default function ScannerBoxOffice({ token, initialEventId = '' }: { token
               setEventId(e.target.value);
               setTicketTypeId(nextEvent?.ticketTypes?.[0]?._id || '');
               setZone('');
+              setSelectedDate(allowedDaysFor(nextEvent, assignments)[0] || '');
+              setVisitorType(''); setCountry(''); setState('');
             }} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3">
               {events.map((item) => <option key={item._id} value={item._id}>{item.title}</option>)}
             </select>
@@ -134,6 +150,33 @@ export default function ScannerBoxOffice({ token, initialEventId = '' }: { token
               {selectedTicket?.zones?.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
             </select>
           </label>}
+          {requiresVisitorOrigin && <>
+            <label className="block text-sm">Festival day
+              <select required disabled={busy || saleOutcomeUnknown} value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3">
+                <option value="">Choose the customer’s visit date</option>
+                {allowedFestivalDays.map((day) => <option key={day} value={day}>{dateLabel(day)}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm">Visitor type
+              <select required disabled={busy || saleOutcomeUnknown} value={visitorType} onChange={(e) => {
+                const next = e.target.value; setVisitorType(next);
+                setCountry(next === 'Local' || next === 'Domestic' ? 'India' : '');
+                setState(next === 'Local' ? 'Nagaland' : '');
+              }} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3">
+                <option value="">Choose Local, Domestic, or International</option>
+                <option value="Local">Local (Nagaland)</option><option value="Domestic">Domestic (India)</option><option value="International">International</option>
+              </select>
+            </label>
+            {visitorType === 'Domestic' && <label className="block text-sm">State
+              <select required disabled={busy || saleOutcomeUnknown} value={state} onChange={(e) => setState(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3">
+                <option value="">Choose a state or union territory</option>{INDIAN_STATES.map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </label>}
+            {visitorType === 'Local' && <p className="rounded-lg bg-white/5 p-3 text-sm text-slate-300">Origin: Nagaland, India</p>}
+            {visitorType === 'International' && <label className="block text-sm">Country
+              <input required maxLength={100} disabled={busy || saleOutcomeUnknown} value={country} onChange={(e) => setCountry(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3" placeholder="Enter country" />
+            </label>}
+          </>}
           <label className="block text-sm">Attendee name
             <input required disabled={busy || saleOutcomeUnknown} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3" />
           </label>
@@ -151,7 +194,7 @@ export default function ScannerBoxOffice({ token, initialEventId = '' }: { token
             </label>
           </div>
           <p className="text-sm text-slate-300">Total: INR {(selectedTicket?.price || 0) * quantity}</p>
-          <button disabled={busy || !eventId || !ticketTypeId || (requiresZone && !zone)} className="min-h-12 w-full rounded-xl bg-white font-semibold text-slate-950 disabled:opacity-50">
+          <button disabled={busy || !eventId || !ticketTypeId || (requiresZone && !zone) || (requiresVisitorOrigin && (!allowedFestivalDays.includes(selectedDate) || !visitorType || (visitorType === 'Domestic' && !state) || (visitorType === 'International' && !country)))} className="min-h-12 w-full rounded-xl bg-white font-semibold text-slate-950 disabled:opacity-50">
             {busy ? 'Recording sale...' : saleOutcomeUnknown ? 'Retry same sale' : 'Record box-office sale'}
           </button>
         </form>
