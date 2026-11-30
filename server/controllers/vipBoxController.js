@@ -327,6 +327,23 @@ exports.repSeatLead = async (req, res) => {
   } catch (e) { console.error('[VIP] repSeatLead', e); return res.status(500).json({ success: false, message: 'Could not check in VIP.' }); }
 };
 
+exports.repMoveGuest = async (req, res) => {
+  try {
+    const b = req.body || {};
+    const passRef = String(b.passRef || '');
+    const toBox = Number(b.toBox);
+    const config = await ensureConfig();
+    const box = config.boxes.find((x) => x.number === toBox);
+    if (!box) return res.status(400).json({ success: false, message: 'Invalid box.' });
+    if (box.fixed) return res.status(403).json({ success: false, message: `Box ${box.number} is permanently reserved and can't be changed.` });
+    const guest = await VipBoxPass.findOne({ key: KEY, passRef });
+    if (!guest) return res.status(404).json({ success: false, message: 'Guest not found.' });
+    const r = await seatGuest({ passRef, toBox, present: true, actorInfo: repActor(req) });
+    if (r.error) return res.status(r.status).json({ success: false, message: r.error });
+    return res.json({ success: true, message: 'Moved', data: await repBoardData() });
+  } catch (e) { console.error('[VIP] repMoveGuest', e); return res.status(500).json({ success: false, message: 'Could not move guest.' }); }
+};
+
 exports.repRemoveGuest = async (req, res) => {
   try {
     const passRef = String((req.body && req.body.passRef) || '');

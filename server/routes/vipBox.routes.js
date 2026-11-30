@@ -33,6 +33,7 @@ router.get('/rep/board', vipRepAuth, c.repBoard);
 router.post('/rep/add-guest', vipRepAuth, c.repAddGuest);
 router.post('/rep/remove-guest', vipRepAuth, c.repRemoveGuest);
 router.post('/rep/seat-lead', vipRepAuth, c.repSeatLead);
+router.post('/rep/move-guest', vipRepAuth, c.repMoveGuest);
 
 // Admin: manage VIP reps
 router.get('/admin/reps', protect, authorize('admin'), c.listReps);

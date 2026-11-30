@@ -221,6 +221,10 @@ export default function VipRepBoardPage() {
                         {b.occupants.map((o) => (
                           <div key={o.passRef} className="flex items-center gap-2 rounded-lg bg-black/30 border border-white/10 px-3 py-2">
                             <div className="flex-1 text-sm">{o.name}{o.isLead && <span className="ml-2 text-[10px] uppercase tracking-wide text-amber-400">VIP</span>}</div>
+                            <select value="" onChange={(e) => { const tb = Number(e.target.value); if (tb) act("move-guest", { passRef: o.passRef, toBox: tb }, b.number); }} disabled={busyBox === b.number} className="rounded-lg bg-black/40 border border-white/20 px-2 py-1 text-xs text-white/80 disabled:opacity-40">
+                              <option value="">Move…</option>
+                              {data.boxes.filter((x) => !x.fixed && x.number !== b.number && x.count < x.capacity).map((x) => <option key={x.number} value={x.number}>→ Box {x.number} ({x.count}/{x.capacity})</option>)}
+                            </select>
                             <button onClick={() => act("remove-guest", { passRef: o.passRef }, b.number)} disabled={busyBox === b.number} className="w-7 h-7 rounded-lg border border-white/20 text-white/50 disabled:opacity-40" title="Remove">×</button>
                           </div>
                         ))}
