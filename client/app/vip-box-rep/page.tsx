@@ -96,7 +96,7 @@ export default function VipRepConsolePage() {
     );
   }
 
-  const noBoxes = !data.myBoxes || data.myBoxes.length === 0;
+  const noBoxes = false;
 
   return (
     <div className="min-h-screen bg-neutral-950 text-white px-4 py-6">
@@ -104,7 +104,7 @@ export default function VipRepConsolePage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-lg font-bold">{data.matchLabel} — VIP</h1>
-            <p className="text-[11px] text-white/50">{repName ? `${repName} · ` : ""}Boxes: {data.myBoxes.join(", ") || "none assigned"}</p>
+            <p className="text-[11px] text-white/50">{repName ? `${repName} · ` : ""}All boxes</p>
           </div>
           <div className="flex items-center gap-3">
             <button onClick={() => token && loadBoard(token)} className="text-xs text-white/50 underline">Refresh</button>

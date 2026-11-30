@@ -226,16 +226,9 @@ function repSign(rep) {
   return jwt.sign({ role: 'viprep', id: String(rep._id), tokenVersion: rep.tokenVersion || 0, key: KEY }, process.env.JWT_SECRET, { expiresIn: '45d' });
 }
 
-function repOwnsBox(rep, box) { return (rep.boxes || []).map(Number).includes(Number(box)); }
-
-function scopeSnapshot(full, boxNums) {
-  const set = new Set((boxNums || []).map(Number));
-  return {
-    matchLabel: full.matchLabel,
-    boxes: full.boxes.filter((b) => set.has(Number(b.number))),
-    guests: full.guests.filter((g) => set.has(Number(g.homeBox)) || (g.currentBox != null && set.has(Number(g.currentBox)))),
-    myBoxes: [...set].sort((a, b) => a - b),
-  };
+async function repFullBoard() {
+  const full = await snapshot();
+  return { ...full, myBoxes: full.boxes.map((b) => b.number) };
 }
 
 exports.repLogin = async (req, res) => {
@@ -249,16 +242,14 @@ exports.repLogin = async (req, res) => {
     if (!ok) return res.status(401).json({ success: false, message: 'Invalid credentials.' });
     await seedGuests();
     const token = repSign(rep);
-    const full = await snapshot();
-    return res.json({ success: true, data: { token, rep: repView(rep), ...scopeSnapshot(full, rep.boxes) } });
+    return res.json({ success: true, data: { token, rep: repView(rep), ...(await repFullBoard()) } });
   } catch (e) { console.error('[VIP] repLogin', e); return res.status(500).json({ success: false, message: 'Login failed.' }); }
 };
 
 exports.repBoard = async (req, res) => {
   try {
     await seedGuests();
-    const full = await snapshot();
-    return res.json({ success: true, data: { rep: repView(req.vipRep), ...scopeSnapshot(full, req.vipRep.boxes) } });
+    return res.json({ success: true, data: { rep: repView(req.vipRep), ...(await repFullBoard()) } });
   } catch (e) { console.error('[VIP] repBoard', e); return res.status(500).json({ success: false, message: 'Failed to load board.' }); }
 };
 
@@ -266,15 +257,9 @@ exports.repAssign = async (req, res) => {
   try {
     const b = req.body || {};
     const toBox = (b.toBox === null || b.toBox === undefined || b.toBox === '') ? null : Number(b.toBox);
-    if (toBox !== null && !repOwnsBox(req.vipRep, toBox)) return res.status(403).json({ success: false, message: 'That box is not assigned to you.' });
-    const guest = await VipBoxPass.findOne({ key: KEY, passRef: String(b.passRef || '') });
-    if (!guest) return res.status(404).json({ success: false, message: 'Guest not found.' });
-    const inScope = repOwnsBox(req.vipRep, guest.homeBox) || (guest.currentBox != null && repOwnsBox(req.vipRep, guest.currentBox));
-    if (!inScope) return res.status(403).json({ success: false, message: 'That guest is not in your boxes.' });
-    const r = await seatGuest({ passRef: guest.passRef, toBox, present: b.present, actorInfo: { id: String(req.vipRep._id), name: req.vipRep.name } });
+    const r = await seatGuest({ passRef: String(b.passRef || ''), toBox, present: b.present, actorInfo: { id: String(req.vipRep._id), name: req.vipRep.name } });
     if (r.error) return res.status(r.status).json({ success: false, message: r.error });
-    const full = await snapshot();
-    return res.json({ success: true, message: 'Updated', data: scopeSnapshot(full, req.vipRep.boxes) });
+    return res.json({ success: true, message: 'Updated', data: await repFullBoard() });
   } catch (e) { console.error('[VIP] repAssign', e); return res.status(500).json({ success: false, message: 'Update failed.' }); }
 };
 
@@ -284,15 +269,13 @@ exports.repAddGuest = async (req, res) => {
     const name = String(b.name || '').trim();
     const toBox = Number(b.toBox);
     if (!name) return res.status(400).json({ success: false, message: 'Guest name required.' });
-    if (!repOwnsBox(req.vipRep, toBox)) return res.status(403).json({ success: false, message: 'That box is not assigned to you.' });
     const config = await ensureConfig();
     const box = config.boxes.find((x) => x.number === toBox);
     if (!box) return res.status(400).json({ success: false, message: 'Invalid box.' });
     const guests = await VipBoxPass.find({ key: KEY, active: true });
     if (presentInBox(guests, box.number) + 1 > box.capacity) return res.status(409).json({ success: false, message: `Box ${box.number} is full.` });
     await VipBoxPass.create({ key: KEY, passRef: makeRef(toBox), guestName: name, homeBox: toBox, currentBox: toBox, present: true, isWalkIn: true, active: true });
-    const full = await snapshot();
-    return res.json({ success: true, message: 'Guest added', data: scopeSnapshot(full, req.vipRep.boxes) });
+    return res.json({ success: true, message: 'Guest added', data: await repFullBoard() });
   } catch (e) { console.error('[VIP] repAddGuest', e); return res.status(500).json({ success: false, message: 'Could not add guest.' }); }
 };
 
@@ -301,12 +284,9 @@ exports.repRemoveGuest = async (req, res) => {
     const passRef = String((req.body && req.body.passRef) || '');
     const guest = await VipBoxPass.findOne({ key: KEY, passRef });
     if (!guest) return res.status(404).json({ success: false, message: 'Guest not found.' });
-    const inScope = repOwnsBox(req.vipRep, guest.homeBox) || (guest.currentBox != null && repOwnsBox(req.vipRep, guest.currentBox));
-    if (!inScope) return res.status(403).json({ success: false, message: 'That guest is not in your boxes.' });
     if (guest.isWalkIn) await VipBoxPass.deleteOne({ _id: guest._id });
     else { guest.present = false; guest.currentBox = null; await guest.save(); }
-    const full = await snapshot();
-    return res.json({ success: true, message: 'Removed', data: scopeSnapshot(full, req.vipRep.boxes) });
+    return res.json({ success: true, message: 'Removed', data: await repFullBoard() });
   } catch (e) { console.error('[VIP] repRemoveGuest', e); return res.status(500).json({ success: false, message: 'Could not remove guest.' }); }
 };
 
