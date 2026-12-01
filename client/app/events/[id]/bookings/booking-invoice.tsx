@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { QRCodeCanvas } from 'qrcode.react';
 import { Calendar, Clock, CreditCard, Download as DownloadIcon, MapPin, User, Mail, Phone, Ticket } from 'lucide-react';
 
 interface UserProfile {
@@ -251,7 +252,7 @@ const ModernBookingTicket: React.FC<ModernBookingTicketProps> = ({
         ...(booking.selectedDate && { selectedDate: booking.selectedDate }),
         ...(booking.ticketQrToken && { ticketToken: booking.ticketQrToken }),
     };
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(JSON.stringify(rawDataObject))}&size=160x160&margin=6`;
+    const qrValue = JSON.stringify(rawDataObject);
     const ticketId = showEventSerial
         ? `SN-${booking.ticketSerialNumber}`
         : `${booking._id}_ticket_${booking.ticketIndex || ticketIndex}`;
@@ -414,15 +415,18 @@ const ModernBookingTicket: React.FC<ModernBookingTicketProps> = ({
                 }
                 /* QR SECTION */
                 .mbt-qr-section {
-                    background: #fafafa; padding: 18px;
-                    display: flex; align-items: center; gap: 16px;
+                    background: #fafafa; padding: 20px 18px 22px;
+                    display: flex; flex-direction: column; align-items: center; gap: 10px;
+                    text-align: center; break-inside: avoid;
                 }
                 .mbt-qr-wrap {
-                    border: 3px solid #e0e7ff; border-radius: 10px;
-                    padding: 5px; background: #fff; flex-shrink: 0;
+                    width: 206px; height: 206px; box-sizing: border-box;
+                    border: 3px solid #e0e7ff; border-radius: 12px;
+                    padding: 10px; background: #fff; flex: 0 0 auto;
+                    display: flex; align-items: center; justify-content: center;
                 }
-                .mbt-qr-img { display: block; width: 110px; height: 110px; }
-                .mbt-qr-right { flex: 1; min-width: 0; }
+                .mbt-qr-canvas { display: block; width: 180px; height: 180px; max-width: none; image-rendering: pixelated; }
+                .mbt-qr-right { width: 100%; min-width: 0; }
                 .mbt-qr-scan-label { font-size: 11px; font-weight: 600; color: #6366f1; margin: 0 0 3px; }
                 .mbt-qr-venue { font-size: 11px; color: #6b7280; margin: 0 0 10px; line-height: 1.4; }
                 .mbt-ticket-id-box {
@@ -602,11 +606,18 @@ const ModernBookingTicket: React.FC<ModernBookingTicketProps> = ({
 
                     {/* QR SECTION */}
                     <div className="mbt-qr-section">
+                        <p className="mbt-qr-scan-label">Scan for Entry</p>
                         <div className="mbt-qr-wrap">
-                            <img src={qrUrl} alt="Booking QR Code" className="mbt-qr-img" crossOrigin="anonymous" />
+                            <QRCodeCanvas
+                                value={qrValue}
+                                size={180}
+                                level="H"
+                                includeMargin
+                                className="mbt-qr-canvas"
+                                aria-label="Booking QR code"
+                            />
                         </div>
                         <div className="mbt-qr-right">
-                            <p className="mbt-qr-scan-label">Scan for Entry</p>
                             <p className="mbt-qr-venue">
                                 Show at <strong style={{ color: '#374151' }}>
                                     {eventLocation !== '—' ? eventLocation : 'the venue'}
