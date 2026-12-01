@@ -67,8 +67,26 @@ export default function ScannerBoxOffice({ token, initialEventId = '', assignmen
 
   const sell = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setBusy(true);
     setError('');
+    if (requiresVisitorOrigin) {
+      if (!allowedFestivalDays.includes(selectedDate)) {
+        setError('Choose the customer’s festival visit date before recording the sale.');
+        return;
+      }
+      if (!visitorType) {
+        setError('Choose whether the customer is Local, Domestic, or International.');
+        return;
+      }
+      if (visitorType === 'Domestic' && !state) {
+        setError('Choose the customer’s state before recording the sale.');
+        return;
+      }
+      if (visitorType === 'International' && !country.trim()) {
+        setError('Enter the customer’s country before recording the sale.');
+        return;
+      }
+    }
+    setBusy(true);
     let responseReceived = false;
     let uncertain = false;
     try {
@@ -152,13 +170,13 @@ export default function ScannerBoxOffice({ token, initialEventId = '', assignmen
           </label>}
           {requiresVisitorOrigin && <>
             <label className="block text-sm">Festival day
-              <select required disabled={busy || saleOutcomeUnknown} value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3">
+              <select aria-required="true" disabled={busy || saleOutcomeUnknown} value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3">
                 <option value="">Choose the customer’s visit date</option>
                 {allowedFestivalDays.map((day) => <option key={day} value={day}>{dateLabel(day)}</option>)}
               </select>
             </label>
             <label className="block text-sm">Visitor type
-              <select required disabled={busy || saleOutcomeUnknown} value={visitorType} onChange={(e) => {
+              <select aria-required="true" disabled={busy || saleOutcomeUnknown} value={visitorType} onChange={(e) => {
                 const next = e.target.value; setVisitorType(next);
                 setCountry(next === 'Local' || next === 'Domestic' ? 'India' : '');
                 setState(next === 'Local' ? 'Nagaland' : '');
@@ -168,13 +186,13 @@ export default function ScannerBoxOffice({ token, initialEventId = '', assignmen
               </select>
             </label>
             {visitorType === 'Domestic' && <label className="block text-sm">State
-              <select required disabled={busy || saleOutcomeUnknown} value={state} onChange={(e) => setState(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3">
+              <select aria-required="true" disabled={busy || saleOutcomeUnknown} value={state} onChange={(e) => setState(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3">
                 <option value="">Choose a state or union territory</option>{INDIAN_STATES.map((item) => <option key={item}>{item}</option>)}
               </select>
             </label>}
             {visitorType === 'Local' && <p className="rounded-lg bg-white/5 p-3 text-sm text-slate-300">Origin: Nagaland, India</p>}
             {visitorType === 'International' && <label className="block text-sm">Country
-              <input required maxLength={100} disabled={busy || saleOutcomeUnknown} value={country} onChange={(e) => setCountry(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3" placeholder="Enter country" />
+              <input aria-required="true" maxLength={100} disabled={busy || saleOutcomeUnknown} value={country} onChange={(e) => setCountry(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3" placeholder="Enter country" />
             </label>}
           </>}
           <label className="block text-sm">Attendee name (optional)
@@ -194,7 +212,8 @@ export default function ScannerBoxOffice({ token, initialEventId = '', assignmen
             </label>
           </div>
           <p className="text-sm text-slate-300">Total: INR {(selectedTicket?.price || 0) * quantity}</p>
-          <button disabled={busy || !eventId || !ticketTypeId || (requiresZone && !zone) || (requiresVisitorOrigin && (!allowedFestivalDays.includes(selectedDate) || !visitorType || (visitorType === 'Domestic' && !state) || (visitorType === 'International' && !country)))} className="min-h-12 w-full rounded-xl bg-white font-semibold text-slate-950 disabled:opacity-50">
+          {requiresVisitorOrigin && <p className="text-xs text-slate-400">Festival sales need a visit date and visitor origin. If any detail is missing, you’ll see a clear message after tapping the button.</p>}
+          <button type="submit" disabled={busy || !eventId || !ticketTypeId || (requiresZone && !zone)} className="min-h-12 w-full rounded-xl bg-white font-semibold text-slate-950 disabled:opacity-50">
             {busy ? 'Recording sale...' : saleOutcomeUnknown ? 'Retry same sale' : 'Record box-office sale'}
           </button>
         </form>
