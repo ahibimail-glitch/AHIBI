@@ -88,4 +88,10 @@ async function issueWristbands({ booking, event, staffId, adminId, canIssueWrist
   return assigned.sort((left, right) => Number(left.ticketUnitIndex) - Number(right.ticketUnitIndex));
 }
 
-module.exports = { WristbandError, issueWristbands, serialCode };
+// Physical wristbands are only issued for box-office (on-spot) sales. Online
+// tickets scanned at the gate must NOT trigger issuance.
+function issuesWristbandOnScan(booking) {
+  return Boolean(booking && booking.bookingSource === 'on-spot');
+}
+
+module.exports = { WristbandError, issueWristbands, serialCode, issuesWristbandOnScan };

@@ -5,7 +5,7 @@ const Event = require('../models/Event');
 const Scan = require('../models/Scan');
 const Inventory = require('../models/NuscHomeMatchInventory');
 const WristbandAssignment = require('../models/WristbandAssignment');
-const { WristbandError, issueWristbands } = require('./wristbandService');
+const { WristbandError, issueWristbands, issuesWristbandOnScan } = require('./wristbandService');
 
 const INVENTORY_KEY = 'nusc-il-2026-27';
 
@@ -169,7 +169,11 @@ async function checkInBooking(
       }], { session })))[0];
       let wristbands;
       try {
-        wristbands = await issueWristbands({ booking, event, staffId: scannerStaffId, adminId, canIssueWristbands, session });
+        // Online QR scans never issue wristbands; bands are only for physical
+        // box-office (on-spot) sales.
+        wristbands = issuesWristbandOnScan(booking)
+          ? await issueWristbands({ booking, event, staffId: scannerStaffId, adminId, canIssueWristbands, session })
+          : [];
       } catch (error) {
         if (error instanceof WristbandError) throw new CheckInError(error.message, error.code, error.status);
         throw error;

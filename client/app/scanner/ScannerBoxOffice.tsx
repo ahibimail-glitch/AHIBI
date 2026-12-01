@@ -177,11 +177,11 @@ export default function ScannerBoxOffice({ token, initialEventId = '', assignmen
               <input required maxLength={100} disabled={busy || saleOutcomeUnknown} value={country} onChange={(e) => setCountry(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3" placeholder="Enter country" />
             </label>}
           </>}
-          <label className="block text-sm">Attendee name
-            <input required disabled={busy || saleOutcomeUnknown} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3" />
+          <label className="block text-sm">Attendee name (optional)
+            <input disabled={busy || saleOutcomeUnknown} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3" />
           </label>
-          <label className="block text-sm">Phone number
-            <input required disabled={busy || saleOutcomeUnknown} maxLength={25} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3" />
+          <label className="block text-sm">Phone number (optional)
+            <input disabled={busy || saleOutcomeUnknown} maxLength={25} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-slate-950 px-3" />
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-sm">Quantity
