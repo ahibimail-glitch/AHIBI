@@ -4,6 +4,8 @@ const MerchOrder = require('../models/ArtistMerch');
 const MerchProduct = require('../models/MerchProduct');
 const User = require('../models/User');
 const { fetchCartBySession } = require('../services/hornbillMerchService');
+const { resolvePartner } = require('../services/merchPartners');
+const partnerWebhookRetryService = require('../services/partnerWebhookRetryService');
 const emailService = require('../services/emailService');
 
 const DEFAULT_TAX_RATE = Number(process.env.HORNBILL_MERCH_TAX_RATE ?? 0);
@@ -45,8 +47,16 @@ const computeTotals = (items = []) => {
   };
 };
 
-const validateShippingAddress = (address = {}) => {
+const validateShippingAddress = (address = {}, { requireEmail = false } = {}) => {
   const errors = {};
+
+  if (requireEmail) {
+    if (!address.email?.trim()) {
+      errors.email = 'Email is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.email.trim())) {
+      errors.email = 'Enter a valid email';
+    }
+  }
 
   if (!address.fullName?.trim()) errors.fullName = 'Full name is required';
   if (!address.phone?.trim()) {
@@ -66,6 +76,7 @@ const validateShippingAddress = (address = {}) => {
 exports.getCartBySession = async (req, res) => {
   try {
     const { sessionId } = req.params;
+    const source = req.query.source;
     
     if (!sessionId) {
       return res.status(400).json({
@@ -74,7 +85,7 @@ exports.getCartBySession = async (req, res) => {
       });
     }
 
-    const cart = await fetchCartBySession(sessionId);
+    const cart = await fetchCartBySession(sessionId, source);
     const totals = computeTotals(cart.items);
 
     return res.json({
@@ -213,6 +224,21 @@ exports.syncPaymentStatus = async (req, res) => {
       } catch (emailError) {
         console.error('[Merch] Failed to send order confirmation email (sync):', emailError);
       }
+
+      try {
+        const partner = resolvePartner(order.source);
+        if (partner.fulfilmentEmail) {
+          await emailService.sendMerchFulfilmentEmail(order, { to: partner.fulfilmentEmail });
+        }
+        if (partner.webhookUrl) {
+          order.webhookDelivery = { status: 'pending', attemptCount: 0, nextAttemptAt: new Date(), needsAdminIntervention: false };
+          await order.save();
+          partnerWebhookRetryService.enqueueAndTry(order._id)
+            .catch((whErr) => console.error('[Merch] Partner webhook enqueue error (sync):', whErr));
+        }
+      } catch (fulfilError) {
+        console.error('[Merch] Failed to send fulfilment notifications (sync):', fulfilError);
+      }
     }
 
     return res.json({ success: true, data: order });
@@ -228,12 +254,13 @@ exports.syncPaymentStatus = async (req, res) => {
 exports.createOrder = async (req, res) => {
   try {
     const { sessionId, shippingAddress, source, metadata } = req.body || {};
+    const partner = resolvePartner(source);
 
     if (!sessionId) {
       return res.status(400).json({ success: false, message: 'sessionId is required' });
     }
 
-    const { isValid, errors } = validateShippingAddress(shippingAddress);
+    const { isValid, errors } = validateShippingAddress(shippingAddress, { requireEmail: !!partner.requireEmail });
     if (!isValid) {
       return res.status(400).json({
         success: false,
@@ -242,7 +269,7 @@ exports.createOrder = async (req, res) => {
       });
     }
 
-    const cart = await fetchCartBySession(sessionId);
+    const cart = await fetchCartBySession(sessionId, source);
     if (!cart.items.length) {
       return res.status(400).json({ success: false, message: 'Cart is empty. Please add merch items again.' });
     }
@@ -264,6 +291,8 @@ exports.createOrder = async (req, res) => {
         quantity: item.quantity,
         price: item.price,
         taxRate: typeof item.taxRate === 'number' ? item.taxRate : DEFAULT_TAX_RATE,
+        hsn: item.hsn || '',
+        gstRate: typeof item.gstRate === 'number' ? item.gstRate : undefined,
         image: item.image
       })),
       currency: cart.currency || 'INR',
@@ -287,11 +316,11 @@ exports.createOrder = async (req, res) => {
     const paymentLink = await razorpay.paymentLink.create({
       amount: Math.round(totals.total * 100),
       currency: cart.currency || 'INR',
-      description: 'Hornbill merch checkout',
+      description: partner.description || 'Hornbill merch checkout',
       customer: {
         name: shippingAddress.fullName || req.user?.name,
         contact: shippingAddress.phone || req.user?.phone,
-        email: req.user?.email
+        email: shippingAddress.email || req.user?.email
       },
       notes: {
         merchOrderId: order._id.toString(),
@@ -301,8 +330,8 @@ exports.createOrder = async (req, res) => {
       },
       reminder_enable: true,
       callback_url:
-        process.env.HORNBILL_MERCH_PAYMENT_CALLBACK_URL ||
-        `${frontendBaseUrl}/HornbillFestival2025/merch/success?orderId=${order._id}&accessToken=${accessToken}`,
+        partner.callbackUrl ||
+        `${frontendBaseUrl}${partner.successPath}?orderId=${order._id}&accessToken=${accessToken}`,
       callback_method: 'get'
     });
 
@@ -876,12 +905,45 @@ exports.razorpayWebhook = async (req, res) => {
         console.error('[Merch] Failed to send order confirmation email:', emailError);
         // Don't fail the webhook if email fails
       }
+
+      try {
+        const partner = resolvePartner(order.source);
+        if (partner.fulfilmentEmail) {
+          await emailService.sendMerchFulfilmentEmail(order, { to: partner.fulfilmentEmail });
+        }
+        if (partner.webhookUrl) {
+          order.webhookDelivery = { status: 'pending', attemptCount: 0, nextAttemptAt: new Date(), needsAdminIntervention: false };
+          await order.save();
+          partnerWebhookRetryService.enqueueAndTry(order._id)
+            .catch((whErr) => console.error('[Merch] Partner webhook enqueue error:', whErr));
+        }
+      } catch (fulfilError) {
+        console.error('[Merch] Failed to send fulfilment notifications:', fulfilError);
+      }
     }
 
     return res.json({ status: 'ok' });
   } catch (error) {
     console.error('[Merch] Webhook processing failed', error);
     return res.status(500).send('Server error');
+  }
+};
+
+exports.resendWebhook = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const result = await partnerWebhookRetryService.resend(orderId);
+    if (!result.success && result.error) {
+      return res.status(400).json({ success: false, message: result.error });
+    }
+    return res.json({
+      success: true,
+      message: result.success ? 'Webhook delivered' : 'Webhook re-queued for retry',
+      data: result,
+    });
+  } catch (error) {
+    console.error('[Merch] resendWebhook failed', error);
+    return res.status(500).json({ success: false, message: error.message || 'Resend failed' });
   }
 };
 
@@ -1092,6 +1154,176 @@ exports.deleteProduct = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: error.message || 'Failed to delete product'
+    });
+  }
+};
+
+/**
+ * Public Order Tracking Endpoint (No login required)
+ * GET /api/hornbill-merch/track/:orderId
+ */
+exports.getPublicOrderTracking = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    if (!orderId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Order ID is required'
+      });
+    }
+
+    let order = null;
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(orderId);
+    if (isObjectId) {
+      order = await MerchOrder.findById(orderId);
+    }
+    if (!order) {
+      order = await MerchOrder.findOne({ sessionId: orderId });
+    }
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'Order not found'
+      });
+    }
+
+    // Build sanitized tracking response safe for public sharing
+    const trackingData = {
+      _id: order._id,
+      orderId: order._id,
+      sessionId: order.sessionId,
+      createdAt: order.createdAt,
+      status: order.status,
+      shippingStatus: order.shippingStatus || 'confirmed',
+      courierName: order.courierName || '',
+      awbNumber: order.awbNumber || '',
+      trackingUrl: order.trackingUrl || '',
+      shippingRemarks: order.shippingRemarks || '',
+      shippedAt: order.shippedAt || null,
+      deliveredAt: order.deliveredAt || null,
+      statusHistory: order.statusHistory || [],
+      items: (order.items || []).map((item) => ({
+        name: item.name,
+        variant: item.variant || '',
+        sku: item.sku || '',
+        quantity: item.quantity || 1,
+        price: item.price || 0,
+        image: item.image || ''
+      })),
+      subtotal: order.subtotal || 0,
+      shipping: order.shipping || 0,
+      total: order.total || 0,
+      shippingAddress: {
+        fullName: order.shippingAddress?.fullName || 'Customer',
+        city: order.shippingAddress?.city || '',
+        state: order.shippingAddress?.state || '',
+        postalCode: order.shippingAddress?.postalCode || '',
+        country: order.shippingAddress?.country || 'India'
+      }
+    };
+
+    return res.json({
+      success: true,
+      data: trackingData,
+      order: trackingData
+    });
+  } catch (error) {
+    console.error('[Merch] Failed to fetch public tracking:', error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to fetch order tracking'
+    });
+  }
+};
+
+/**
+ * Update Hornbill Order Tracking & Fulfillment (Called by Hornbill Admin)
+ * PUT /api/hornbill-merch/orders/:orderId/tracking
+ */
+exports.updateHornbillOrderTracking = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const {
+      shippingStatus,
+      courierName,
+      awbNumber,
+      trackingUrl,
+      shippingRemarks,
+      remarks
+    } = req.body || {};
+
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(orderId);
+    let order = null;
+    if (isObjectId) {
+      order = await MerchOrder.findById(orderId);
+    }
+    if (!order) {
+      order = await MerchOrder.findOne({ sessionId: orderId });
+    }
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'Order not found'
+      });
+    }
+
+    const remarksText = shippingRemarks || remarks || '';
+
+    if (shippingStatus) {
+      order.shippingStatus = shippingStatus;
+      if (shippingStatus === 'shipped' && !order.shippedAt) {
+        order.shippedAt = new Date();
+      }
+      if (shippingStatus === 'delivered' && !order.deliveredAt) {
+        order.deliveredAt = new Date();
+      }
+
+      // Sync overall order status if paid or shipping
+      if (shippingStatus === 'shipped' && order.status === 'paid') {
+        order.status = 'shipped';
+      } else if (shippingStatus === 'delivered') {
+        order.status = 'delivered';
+      }
+    }
+
+    if (typeof courierName === 'string') {
+      order.courierName = courierName.trim();
+    }
+    if (typeof awbNumber === 'string') {
+      order.awbNumber = awbNumber.trim();
+    }
+    if (typeof trackingUrl === 'string') {
+      order.trackingUrl = trackingUrl.trim();
+    }
+    if (typeof remarksText === 'string') {
+      order.shippingRemarks = remarksText.trim();
+    }
+
+    // Append to status history if new status or remarks provided
+    if (!Array.isArray(order.statusHistory)) {
+      order.statusHistory = [];
+    }
+    order.statusHistory.push({
+      status: order.shippingStatus || 'confirmed',
+      remarks: remarksText.trim(),
+      updatedAt: new Date()
+    });
+
+    await order.save();
+
+    return res.json({
+      success: true,
+      message: 'Order tracking updated successfully',
+      data: order,
+      order
+    });
+  } catch (error) {
+    console.error('[Merch] Failed to update Hornbill order tracking:', error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to update order tracking'
     });
   }
 };

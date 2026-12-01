@@ -32,6 +32,7 @@ import {
   EVENTS_HERO_IMAGE_HEIGHT,
 } from "@/lib/eventsHero";
 import HornbillFestivalShowcase from "@/components/HornbillFestivalShowcase";
+import HeliTaxiPromo from "@/components/HeliTaxiPromo";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -70,8 +71,50 @@ const getLowestPrice = (ticketTypes: { price: number }[] = []): string => {
 const RSVP_WORKSHOP_EVENT_ID = "6ac644e31e7f6f9476b839c0";
 const HORNBILL_SHOWCASE_EVENT_ID = "6ab402a990e6bc7f24d420a2";
 
+const EUPHORIA_FESTIVAL_ID = "euphoria-festival-2026";
+const EUPHORIA_FESTIVAL: Event = {
+  _id: EUPHORIA_FESTIVAL_ID,
+  title: "Euphoria Festival 2026",
+  description: "The first-ever festival in Nagaland \u2014 music, culture, sports & lifestyle. 11\u201313 December, Avora Resort, Ch\u00fcmoukedima.",
+  banner: "/euphoria/euphoria-poster.jpg",
+  category: "Music",
+  startDate: "2026-12-11T10:00:00+05:30",
+  endDate: "2026-12-13T23:00:00+05:30",
+  location: { address: "Avora Resort, Seitheke Basa", city: "Ch\u00fcmoukedima" },
+  ticketTypes: [{ name: "Festival Entry", price: 200, quantity: 1000 }],
+  status: "published",
+  isFeatured: true,
+  slug: "euphoria-festival-2026",
+};
+
+const HORNBILL_MERCH_HERO = {
+  url: "/hornbill-merch/hornbill-festival-official-merch-2026.jpg",
+  width: 1920,
+  height: 1080,
+  href: "/hornbill-merch-store",
+  alt: "Hornbill Festival official merchandise 2026 — shop now",
+};
+
+const HELI_TAXI_2026_ID = "heli-taxi-2026";
+const HELI_TAXI_2026: Event = {
+  _id: HELI_TAXI_2026_ID,
+  title: "Hornbill Heli Taxi 2026",
+  description: "Shuttle flights & aerial joyrides at Hornbill 2026 \u2014 Kohima By Sky, Dzukou Valley By Sky, and the Kohima\u2013Dimapur shuttle. 1\u201310 December.",
+  banner: "/images/HeliTaxii/hero-helicopter.jpg",
+  category: "Other",
+  startDate: "2026-12-01T08:00:00+05:30",
+  endDate: "2026-12-10T16:00:00+05:30",
+  location: { address: "Kohima, Nagaland", city: "Kohima" },
+  ticketTypes: [{ name: "Aerial Joyride", price: 4800, quantity: 100 }],
+  status: "published",
+  isFeatured: true,
+  slug: "heli-taxi-2026",
+};
+
 const getEventHref = (event: Event): string => {
   if (String(event._id) === RSVP_WORKSHOP_EVENT_ID) return "/events/workshop-rsvp";
+  if (String(event._id) === EUPHORIA_FESTIVAL_ID) return "/euphoria-festival-2026";
+  if (String(event._id) === HELI_TAXI_2026_ID) return "/HeliTaxii/book";
   if (
     String(event._id) === HORNBILL_SHOWCASE_EVENT_ID ||
     String((event as any).slug || "") === "ticket-to-hornbill-showcase-day1" ||
@@ -193,7 +236,13 @@ export default function EventsPage() {
   const [isLoading, setIsLoading]           = useState(true);
   const [error, setError]                   = useState<string | null>(null);
   const [isFilterOpen, setIsFilterOpen]     = useState(false);
-  const [heroImages, setHeroImages]         = useState<Array<{ url: string }>>([]);
+  const [heroImages, setHeroImages]         = useState<Array<{
+    url: string;
+    width?: number;
+    height?: number;
+    href?: string;
+    alt?: string;
+  }>>([]);
   const [loadingHero, setLoadingHero]       = useState(true);
   const [heroIdx, setHeroIdx]               = useState(0);
 
@@ -206,7 +255,7 @@ export default function EventsPage() {
         const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/events?limit=1000&includePast=true`);
         if (!res.ok) throw new Error("Failed to fetch events");
         const data: EventsResponse = await res.json();
-        setEvents(data.data.events);
+        setEvents([...(data.data.events || []), EUPHORIA_FESTIVAL, HELI_TAXI_2026]);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Failed to load events");
       } finally {
@@ -244,12 +293,15 @@ export default function EventsPage() {
             i.type === "events"
           );
           if (!imgs.length) imgs = data.data;
-          setHeroImages(imgs.map((i: any) => ({ url: i.url })));
+          setHeroImages([
+            ...imgs.map((i: any) => ({ url: i.url })),
+            HORNBILL_MERCH_HERO,
+          ]);
         } else {
-          setHeroImages([{ url: "/images/carausel1.jpg" }]);
+          setHeroImages([{ url: "/images/carausel1.jpg" }, HORNBILL_MERCH_HERO]);
         }
       } catch {
-        setHeroImages([{ url: "/images/carausel1.jpg" }]);
+        setHeroImages([{ url: "/images/carausel1.jpg" }, HORNBILL_MERCH_HERO]);
       } finally {
         setLoadingHero(false);
       }
@@ -344,7 +396,18 @@ export default function EventsPage() {
   }
 
   // ── Hero image URL ─────────────────────────────────────────────────────────
-  const heroSrc = heroImages[heroIdx]?.url || "/images/carausel1.jpg";
+  const currentHero = heroImages[heroIdx];
+  const heroSrc = currentHero?.url || "/images/carausel1.jpg";
+  const heroImage = (
+    <Image
+      src={heroSrc}
+      alt={currentHero?.alt || "Events"}
+      width={currentHero?.width || EVENTS_HERO_IMAGE_WIDTH}
+      height={currentHero?.height || EVENTS_HERO_IMAGE_HEIGHT}
+      className="w-full h-auto block"
+      priority
+    />
+  );
 
   // ── Sidebar / filter panel content (shared) ────────────────────────────────
   const FilterContent = () => (
@@ -429,15 +492,14 @@ export default function EventsPage() {
                 transition={{ duration: 0.8 }}
                 className="relative w-full"
               >
-                <Image
-                  src={heroSrc}
-                  alt="Events"
-                  width={EVENTS_HERO_IMAGE_WIDTH}
-                  height={EVENTS_HERO_IMAGE_HEIGHT}
-                  className="w-full h-auto block"
-                  priority
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none" />
+                {currentHero?.href ? (
+                  <Link href={currentHero.href} aria-label="Shop Hornbill Festival official merchandise" className="block">
+                    {heroImage}
+                  </Link>
+                ) : heroImage}
+                {!currentHero?.href && (
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none" />
+                )}
 
                 
 
@@ -460,6 +522,7 @@ export default function EventsPage() {
         </section>
 
         {/* ── Mobile quick-search bar ──────────────────────────────────────── */}
+        <HeliTaxiPromo />
         <HornbillFestivalShowcase compact />
 
         <div className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-gray-100 px-4 py-3">

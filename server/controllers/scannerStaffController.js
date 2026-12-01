@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const ScannerStaff = require('../models/ScannerStaff');
 const ScannerActivity = require('../models/ScannerActivity');
 const Event = require('../models/Event');
+const { festivalDates } = require('../services/hornbillFestivalAccess');
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9._-]{3,40}$/;
 
@@ -86,6 +87,21 @@ exports.activity = async (_req, res) => {
   }
 };
 
+exports.deleteActivity = async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? [...new Set(req.body.ids)] : [];
+  if (!ids.length || ids.length > 100 || ids.some((id) => typeof id !== 'string' || !mongoose.isValidObjectId(id))) {
+    return res.status(400).json({ success: false, message: 'Select between 1 and 100 valid activity records.' });
+  }
+
+  try {
+    const result = await ScannerActivity.deleteMany({ _id: { $in: ids } });
+    return res.json({ success: true, data: { deletedCount: result.deletedCount || 0 } });
+  } catch (error) {
+    console.error('Unable to delete selected scanner activity:', error);
+    return res.status(500).json({ success: false, message: 'Unable to delete selected scanner activity.' });
+  }
+};
+
 exports.setAssignments = async (req, res) => {
   const { id } = req.params;
   const assignments = req.body?.eventAssignments;
@@ -95,12 +111,22 @@ exports.setAssignments = async (req, res) => {
   const seen = new Set();
   for (const item of assignments) {
     if (!mongoose.isValidObjectId(item?.event) || seen.has(String(item.event)) ||
-      ['canScan', 'canIssueWristbands', 'canSellOnsite', 'canViewCounts'].some((key) => typeof item[key] !== 'boolean')) {
+      ['canScan', 'canIssueWristbands', 'canSellOnsite', 'canViewCounts'].some((key) => typeof item[key] !== 'boolean') ||
+      (item.allowedDays !== undefined && (!Array.isArray(item.allowedDays) || item.allowedDays.length < 1 || item.allowedDays.some((day) => typeof day !== 'string' || !/^2026-12-\d{2}$/.test(day))))) {
       return res.status(400).json({ success: false, message: 'Each event must be unique and include all four permission flags.' });
     }
     seen.add(String(item.event));
   }
   try {
+    const assignedEvents = await Event.find({ _id: { $in: assignments.map((item) => item.event) } }).select('_id title slug startDate').lean();
+    const eventById = new Map(assignedEvents.map((event) => [String(event._id), event]));
+    for (const item of assignments) {
+      if (item.allowedDays === undefined) continue;
+      const availableDays = festivalDates(eventById.get(String(item.event)));
+      if (!availableDays.length || item.allowedDays.length > availableDays.length || item.allowedDays.some((day) => !availableDays.includes(day))) {
+        return res.status(400).json({ success: false, message: 'Selected work dates must match the assigned Hornbill festival dates.' });
+      }
+    }
     const staff = await ScannerStaff.findByIdAndUpdate(id, { $set: { eventAssignments: assignments } }, { new: true, runValidators: true });
     if (!staff) return res.status(404).json({ success: false, message: 'Scanner account not found.' });
     return res.json({ success: true, data: safeStaff(staff) });

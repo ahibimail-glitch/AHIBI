@@ -5,9 +5,15 @@ const PaymentTransaction = require('../models/PaymentTransaction');
 const Event = require('../models/Event');
 const PendingPaymentSession = require('../models/PendingPaymentSession');
 const NuscHomeMatchOrder = require('../models/NuscHomeMatchOrder');
+const NuscHomeMatchInventory = require('../models/NuscHomeMatchInventory');
 const nuscHomeMatchController = require('./nuscHomeMatchController');
 const eventPaymentSettlement = require('../services/eventPaymentSettlementService');
 const paymentFulfillmentAlertService = require('../services/paymentFulfillmentAlertService');
+const whatsappService = require('../services/whatsappService');
+const EuphoriaBooking = require('../models/EuphoriaBooking');
+const euphoriaController = require('./euphoriaController');
+const HeliBooking = require('../models/HeliBooking');
+const heliBookingController = require('./heliBookingController');
 
 // Per-event purchase limits
 const LIMITED_EVENT_ID = '6a17f0cfcea3b566702e86a9';
@@ -32,6 +38,40 @@ function verifyPaymentSignature(orderId, paymentId, signature) {
   return received.length === expected.length && crypto.timingSafeEqual(received, expected);
 }
 
+function sendHornbillTicketReadyMessage(bookingDetails, bookings) {
+  const eventSnapshot = bookingDetails?.event || {};
+  const eventTitle = String(eventSnapshot.title || '').toLowerCase();
+  const selectedDate = bookingDetails?.selectedDate || bookings?.[0]?.selectedDate;
+  const phone = bookingDetails?.user?.phone;
+  const bookingId = bookings?.[0]?._id;
+  const eventId = eventSnapshot._id || bookingDetails?.event;
+  if (!phone || !bookingId || !eventId || !eventTitle.includes('hornbill') || !selectedDate) return;
+
+  const displayEventDate = new Date(selectedDate).toLocaleDateString('en-IN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  whatsappService.sendTicketReadyTemplate({
+    phone,
+    eventName: eventSnapshot.title,
+    eventDate: displayEventDate,
+    venue: eventSnapshot.location?.address || eventSnapshot.location?.city || 'The Naga Heritage Village, Kohima',
+    bookingId,
+    eventId,
+  }).then((result) => {
+    if (result?.success === false) {
+      console.error('[Hornbill booking] WhatsApp ticket message failed:', result.message || result.error);
+      return;
+    }
+    console.log('[Hornbill booking] WhatsApp ticket message sent');
+  }).catch((error) => {
+    console.error('[Hornbill booking] WhatsApp ticket message failed:', error?.message || error);
+  });
+}
+
 // Debug environment variables
 
 // Initialize Razorpay with error handling
@@ -52,9 +92,18 @@ exports.createOrder = async (req, res) => {
     // NUSC home match orders must use the inventory-aware checkout flow.
     const requestedEventId = bookingDetails?.event?._id || bookingDetails?.event;
     if (requestedEventId) {
-      const requestedEvent = await Event.findById(requestedEventId).select('slug');
+      const requestedEvent = await Event.findById(requestedEventId).select('slug title');
       if (requestedEvent?.slug?.startsWith('nusc-home-match-')) {
         return res.status(409).json({ message: 'Use the NUSC home match checkout for these tickets.' });
+      }
+      // NUSC matches sold as standalone events still respect the NUSC ticket-sales pause.
+      if (requestedEvent && (/nusc/i.test(String(requestedEvent.slug || '')) || /nusc/i.test(String(requestedEvent.title || '')))) {
+        try {
+          const nuscInv = await NuscHomeMatchInventory.findOne({ key: 'nusc-il-2026-27' }).select('ticketSalesPaused').lean();
+          if (nuscInv && nuscInv.ticketSalesPaused) {
+            return res.status(409).json({ success: false, message: 'Ticket sales are paused right now. Please check back shortly.', code: 'SALES_PAUSED' });
+          }
+        } catch (e) { /* fail open — never block sales on a read error */ }
       }
     }
 
@@ -113,7 +162,14 @@ exports.createOrder = async (req, res) => {
     return res.status(200).json(order);
   } catch (error) {
     console.error('Error creating Razorpay order:', error);
-    res.status(500).send(error.message);
+    const statusCode = Number.isInteger(error?.statusCode) && error.statusCode >= 400 && error.statusCode < 600
+      ? error.statusCode
+      : 500;
+    return res.status(statusCode).json({
+      success: false,
+      code: error?.code || 'PAYMENT_ORDER_CREATION_FAILED',
+      message: error?.message || 'Unable to start payment. Please try again.',
+    });
   }
 };
 
@@ -185,6 +241,10 @@ exports.verifyPayment = async (req, res) => {
           ? 'Payment was received, but ticket issuance needs reconciliation. Please do not pay again.'
           : 'Payment is being checked and ticket issuance will retry. Please do not pay again.',
       });
+    }
+
+    if (!settled.alreadyCompleted) {
+      sendHornbillTicketReadyMessage(savedCheckout.bookingDetails, settled.bookings);
     }
 
     return res.status(201).json({
@@ -362,12 +422,69 @@ exports.razorpayWebhook = async (req, res) => {
     orderId = payment?.order_id || order?.id;
     paymentId = payment?.id;
 
+    if (eventType === 'payment.failed') {
+      if (!paymentId || !orderId) return res.json({ status: 'failed_payment_without_order_ignored' });
+      const pending = await eventPaymentSettlement.findSession(orderId, payment?.notes?.orderIntentId);
+      if (!pending) return res.json({ status: 'failed_payment_session_not_found' });
+      await PendingPaymentSession.updateOne(
+        { _id: pending._id, 'paymentFailures.paymentId': { $ne: paymentId } },
+        { $push: { paymentFailures: {
+          $each: [{
+            paymentId,
+            code: payment?.error_code || payment?.error_reason || null,
+            description: payment?.error_description || payment?.error_reason || 'Payment attempt failed.',
+            method: payment?.method || null,
+            amount: Number.isFinite(Number(payment?.amount)) ? Number(payment.amount) / 100 : null,
+            occurredAt: payment?.created_at ? new Date(Number(payment.created_at) * 1000) : new Date(),
+          }],
+          $slice: -20,
+        } } },
+      );
+      return res.json({ status: 'failed_payment_recorded' });
+    }
+
     if (eventType !== 'payment.captured' && eventType !== 'order.paid') {
       return res.json({ status: 'ok' });
     }
     if (!paymentId || !orderId) {
       if (eventType === 'order.paid') return res.json({ status: 'awaiting_payment_capture_webhook' });
       throw new Error('Captured payment webhook is missing its order or payment ID.');
+    }
+
+    // Euphoria Festival 2026 — settle in its own isolated flow, bypassing event/NUSC machinery.
+    {
+      const euphoriaBooking = await EuphoriaBooking.findOne({ orderId }).select('_id');
+      if (euphoriaBooking) {
+        try {
+          const euPayment = await razorpay.payments.fetch(paymentId);
+          if (euPayment && euPayment.status === 'captured' && euPayment.captured === true && euPayment.order_id === orderId) {
+            await euphoriaController.settleFromWebhook(orderId, euPayment);
+          }
+          return res.json({ status: 'ok', product: 'euphoria-2026' });
+        } catch (euErr) {
+          if (euErr.code === 'CAMPING_SOLD_OUT') return res.json({ status: 'ok', product: 'euphoria-2026', note: 'camping_sold_out_refunded' });
+          console.error('[Razorpay Webhook] Euphoria settlement failed:', euErr && euErr.message);
+          return res.status(500).send('Webhook processing failed');
+        }
+      }
+    }
+
+    // Hornbill Heli Taxi 2026 — isolated settlement path.
+    {
+      const heliBooking = await HeliBooking.findOne({ orderId }).select('_id');
+      if (heliBooking) {
+        try {
+          const hPayment = await razorpay.payments.fetch(paymentId);
+          if (hPayment && hPayment.status === 'captured' && hPayment.captured === true && hPayment.order_id === orderId) {
+            await heliBookingController.settleFromWebhook(orderId, hPayment);
+          }
+          return res.json({ status: 'ok', product: 'heli-2026' });
+        } catch (hErr) {
+          if (hErr.code === 'NO_SEATS') return res.json({ status: 'ok', product: 'heli-2026', note: 'no_seats_refunded' });
+          console.error('[Razorpay Webhook] Heli settlement failed:', hErr && hErr.message);
+          return res.status(500).send('Webhook processing failed');
+        }
+      }
     }
 
     const captureConfirmedByWebhook = payment?.status === 'captured' &&
@@ -470,6 +587,9 @@ exports.razorpayWebhook = async (req, res) => {
         orderIntentId: payment?.notes?.orderIntentId,
         signature,
       });
+      if (!settled.alreadyCompleted) {
+        sendHornbillTicketReadyMessage(pending.bookingDetails, settled.bookings);
+      }
       return res.json({ status: 'ok', settled: true, alreadyCompleted: settled.alreadyCompleted });
     } catch (settlementError) {
       if (settlementError.terminal) {

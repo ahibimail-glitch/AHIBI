@@ -125,7 +125,10 @@ const ModernBookingTicket: React.FC<ModernBookingTicketProps> = ({
     const formatPriceLabel = (amount: number) => (Number(amount) === 0 ? 'RSVP' : formatCurrency(amount));
 
     const getEndTime = (booking: any) => {
-        const end = booking.event?.endDate || booking.event?.endTime || booking.endTime;
+        const multiDayEvent = booking.event?.startDate && booking.event?.endDate &&
+            new Date(booking.event.startDate).toISOString().slice(0, 10) !== new Date(booking.event.endDate).toISOString().slice(0, 10);
+        if (booking.selectedDate && multiDayEvent && !booking.event?.startTime && !booking.event?.endTime && !booking.startTime && !booking.endTime) return 'Time TBA';
+        const end = booking.event?.endTime || booking.endTime || (multiDayEvent ? null : booking.event?.endDate);
         if (end) return formatTime(end);
         const start = new Date(booking.event?.startDate || booking.event?.startTime || booking.startTime);
         start.setHours(start.getHours() + 2);
@@ -207,7 +210,17 @@ const ModernBookingTicket: React.FC<ModernBookingTicketProps> = ({
     if (!booking) return null;
 
     const showEventSerial = shouldShowEventSerial(booking);
-    const startDate = booking.event?.startDate || booking.event?.startTime || booking.startTime;
+    const startDate = booking.selectedDate || booking.event?.startDate || booking.event?.startTime || booking.startTime;
+    const hasExplicitEventTime = Boolean(booking.event?.startTime || booking.event?.endTime || booking.startTime || booking.endTime);
+    const isSelectedDateForMultiDayEvent = Boolean(
+        booking.selectedDate &&
+        booking.event?.startDate &&
+        booking.event?.endDate &&
+        new Date(booking.event.startDate).toISOString().slice(0, 10) !== new Date(booking.event.endDate).toISOString().slice(0, 10)
+    );
+    const ticketTimeLabel = isSelectedDateForMultiDayEvent && !hasExplicitEventTime
+        ? 'Time TBA'
+        : `${formatTime(startDate)} – ${getEndTime(booking)}`;
     const displayName = booking.user?.name || user?.name || '—';
     const displayEmail = booking.user?.email || user?.email || '—';
     const displayPhone = booking.user?.phone || user?.phone || '—';
@@ -235,6 +248,8 @@ const ModernBookingTicket: React.FC<ModernBookingTicketProps> = ({
         ticketId: showEventSerial
             ? `SN-${booking.ticketSerialNumber}`
             : `${booking._id}_ticket_${booking.ticketIndex || ticketIndex}`,
+        ...(booking.selectedDate && { selectedDate: booking.selectedDate }),
+        ...(booking.ticketQrToken && { ticketToken: booking.ticketQrToken }),
     };
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(JSON.stringify(rawDataObject))}&size=160x160&margin=6`;
     const ticketId = showEventSerial
@@ -515,7 +530,7 @@ const ModernBookingTicket: React.FC<ModernBookingTicketProps> = ({
                                 </div>
                                 <div className="mbt-chip">
                                     <Clock size={12} />
-                                    {formatTime(startDate)} – {getEndTime(booking)}
+                                    {ticketTimeLabel}
                                 </div>
                                 {eventLocation !== '—' && (
                                     <div className="mbt-chip">

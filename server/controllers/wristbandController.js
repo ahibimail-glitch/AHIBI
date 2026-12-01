@@ -29,7 +29,7 @@ exports.createBatch = async (req, res) => {
     return res.status(400).json({ success: false, message: 'Valid event and ticket type IDs are required.' });
   }
   const start = Number(startNumber); const end = Number(endNumber);
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start || end - start > 1000000) {
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start || end - start > 1000000) {
     return res.status(400).json({ success: false, message: 'Enter a valid serial range (maximum 1,000,001 bands per batch).' });
   }
   if (typeof color !== 'string' || !color.trim() || color.trim().length > 40 || typeof prefix !== 'string' || prefix.length > 24) {

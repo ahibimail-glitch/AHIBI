@@ -34,6 +34,10 @@ const { userRouter: supportChatRoutes, adminRouter: adminSupportChatRoutes } = r
 const qrRoutes = require('./routes/qr.routes');
 const paymentRoutes = require('./routes/payment.routes');
 const merchRoutes = require('./routes/merch.routes');
+const hornbillFestivalMerchRoutes = require('./routes/hornbillFestivalMerch.routes');
+const euphoriaRoutes = require('./routes/euphoria.routes');
+const heliBookingRoutes = require('./routes/heliBooking.routes');
+const vipBoxRoutes = require('./routes/vipBox.routes');
 const heroImageRoutes = require('./routes/heroImageRoutes');
 const annieMusicalRoutes = require('./routes/annieMusicalRoutes');
 const nisRegistrationRoutes = require('./routes/nisRegistration.routes');
@@ -78,6 +82,7 @@ const PendingPaymentSession = require('./models/PendingPaymentSession');
 const PaymentTransaction = require('./models/PaymentTransaction');
 const AdminNotification = require('./models/AdminNotification');
 const paymentReconciliationService = require('./services/paymentReconciliationService');
+const partnerWebhookRetryService = require('./services/partnerWebhookRetryService');
 const { createGracefulShutdown } = require('./services/gracefulShutdownService');
 
 let serverReady = false;
@@ -97,11 +102,25 @@ const allowedOrigins = [
   'http://www.ahibi.in',
   'http://localhost:3000',
   'https://ahibi.vercel.app',
-  'https://ahibi-lac.vercel.app/'
+  'https://ahibi-lac.vercel.app/',
+  'https://hornbillmusicfestival.com',
+  'https://www.hornbillmusicfestival.com'
 ];
 
 if (process.env.FRONTEND_URL && !allowedOrigins.includes(process.env.FRONTEND_URL)) {
   allowedOrigins.push(process.env.FRONTEND_URL);
+}
+
+// Additional allowed origins for partner sites (comma-separated), e.g. the
+// Nagaland Tourism domain. Configured via env so no code change per partner.
+if (process.env.ADDITIONAL_CORS_ORIGINS) {
+  process.env.ADDITIONAL_CORS_ORIGINS
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)
+    .forEach((o) => {
+      if (!allowedOrigins.includes(o)) allowedOrigins.push(o);
+    });
 }
 
 const corsOptions = {
@@ -218,6 +237,10 @@ app.use('/api/upload', uploadRoutes);
 app.use('/api/qrs', qrRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/hornbill-merch', merchRoutes);
+app.use('/api/hornbill-festival-merch', hornbillFestivalMerchRoutes);
+app.use('/api/euphoria', euphoriaRoutes);
+app.use('/api/heli-2026', heliBookingRoutes);
+app.use('/api/vip-box', vipBoxRoutes);
 // app.use('/api/tickets', ticketRoutes);
 // app.use('/api/users', userRoutes);
 app.use('/api/notifications', notificationRoutes);
@@ -347,7 +370,7 @@ const connectDB = async () => {
 const shutdownLifecycle = createGracefulShutdown({
   server,
   socketServer: io,
-  stopBackgroundJobs: () => paymentReconciliationService.stop(),
+  stopBackgroundJobs: () => { paymentReconciliationService.stop(); partnerWebhookRetryService.stop(); },
   disconnectDatabase: () => mongoose.disconnect(),
 });
 
@@ -384,6 +407,7 @@ const PORT = process.env.PORT || 5000;
 connectDB().then(() => {
   if (shutdownRequested) return;
   paymentReconciliationService.start();
+  partnerWebhookRetryService.start();
   // // Start the booking cleanup service
   // const bookingCleanupService = require('./services/bookingCleanupService');
   // bookingCleanupService.start();

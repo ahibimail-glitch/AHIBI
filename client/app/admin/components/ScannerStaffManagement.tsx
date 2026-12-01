@@ -8,9 +8,22 @@ type ScannerStaff = {
   username: string;
   isActive: boolean;
   createdAt: string;
-  eventAssignments: null | Array<{ event: string; canScan: boolean; canIssueWristbands: boolean; canSellOnsite: boolean; canViewCounts: boolean }>;
+  eventAssignments: null | Array<{ event: string; canScan: boolean; canIssueWristbands: boolean; canSellOnsite: boolean; canViewCounts: boolean; allowedDays?: string[] }>;
 };
-type EventOption = { _id: string; title: string; wristbandTrackingEnabled?: boolean };
+type EventOption = { _id: string; title: string; slug?: string; startDate?: string; wristbandTrackingEnabled?: boolean };
+
+function festivalWorkDays(event: EventOption): string[] {
+  const label = `${event.title} ${event.slug || ''}`.toLowerCase();
+  if (!label.includes('hornbill') || !label.includes('festival')) return [];
+  const music = label.includes('music');
+  const first = music ? 2 : 1;
+  const last = 10;
+  return Array.from({ length: last - first + 1 }, (_, index) => `2026-12-${String(first + index).padStart(2, '0')}`);
+}
+
+function workDayLabel(value: string): string {
+  return new Date(`${value}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
 type ActivityReport = {
   summary: { total: number; errors: number; averageDurationMs: number };
   byStaff: Array<{ username: string; total: number; errors: number }>;
@@ -32,6 +45,7 @@ export default function ScannerStaffManagement() {
   const [notice, setNotice] = useState('');
   const [events, setEvents] = useState<EventOption[]>([]);
   const [activity, setActivity] = useState<ActivityReport | null>(null);
+  const [selectedActivityIds, setSelectedActivityIds] = useState<string[]>([]);
 
   const headers = useCallback(() => {
     const token = localStorage.getItem('admin_token');
@@ -65,7 +79,44 @@ export default function ScannerStaffManagement() {
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || 'Unable to load scanner activity.');
     setActivity(result.data);
+    setSelectedActivityIds((selected) => selected.filter((id) => (result.data?.recent || []).some((item: ActivityReport['recent'][number]) => item.id === id)));
   }, [headers]);
+
+  const deleteSelectedActivity = async () => {
+    if (!selectedActivityIds.length) return;
+    const confirmed = window.confirm(`Permanently delete ${selectedActivityIds.length} selected scanner activity record(s)? This only deletes the selected log rows; bookings, tickets, and scanner accounts are not affected.`);
+    if (!confirmed) return;
+
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await fetch(`${apiUrl}/api/admin/scanner-staff/activity`, {
+        method: 'DELETE',
+        headers: headers(),
+        body: JSON.stringify({ ids: selectedActivityIds }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Unable to delete selected activity records.');
+      setSelectedActivityIds([]);
+      setNotice(`${result.data?.deletedCount ?? 0} selected activity record(s) deleted.`);
+      await loadActivity();
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Unable to delete selected activity records.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleActivitySelection = (id: string) => {
+    setSelectedActivityIds((selected) => selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id]);
+  };
+
+  const allRecentSelected = Boolean(activity?.recent.length) && activity!.recent.every((item) => selectedActivityIds.includes(item.id));
+  const toggleAllRecent = () => {
+    if (!activity) return;
+    setSelectedActivityIds(allRecentSelected ? [] : activity.recent.map((item) => item.id));
+  };
 
   useEffect(() => {
     void loadStaff().catch((loadError) => setError(loadError instanceof Error ? loadError.message : 'Unable to load scanner accounts.'));
@@ -77,7 +128,10 @@ export default function ScannerStaffManagement() {
     const current = account.eventAssignments || events.map((event) => ({ event: event._id, canScan: true, canIssueWristbands: false, canSellOnsite: false, canViewCounts: false }));
     const assignment = current.find((row) => String(row.event) === eventId);
     const next = current.filter((row) => String(row.event) !== eventId);
-    if (enabled) next.push(assignment || { event: eventId, canScan: true, canIssueWristbands: true, canSellOnsite: false, canViewCounts: false });
+    if (enabled) {
+      const event = events.find((item) => item._id === eventId);
+      next.push(assignment || { event: eventId, canScan: true, canIssueWristbands: true, canSellOnsite: false, canViewCounts: false, ...(event && festivalWorkDays(event).length ? { allowedDays: festivalWorkDays(event) } : {}) });
+    }
     setBusy(true); setError(''); setNotice('');
     try {
       const response = await fetch(`${apiUrl}/api/admin/scanner-staff/${account.id}/assignments`, {
@@ -104,6 +158,21 @@ export default function ScannerStaffManagement() {
       if (!response.ok) throw new Error(result.message || 'Unable to save permission.');
       setNotice(`Permissions updated for ${account.username}.`); await loadStaff();
     } catch (saveError) { setError(saveError instanceof Error ? saveError.message : 'Unable to save permission.'); }
+    finally { setBusy(false); }
+  };
+
+  const setAllowedDays = async (account: ScannerStaff, event: EventOption, days: string[]) => {
+    const current = account.eventAssignments || events.map((item) => ({ event: item._id, canScan: true, canIssueWristbands: false, canSellOnsite: false, canViewCounts: false }));
+    const found = current.find((row) => String(row.event) === event._id);
+    const next = current.filter((row) => String(row.event) !== event._id);
+    next.push({ ...(found || { event: event._id, canScan: false, canIssueWristbands: false, canSellOnsite: false, canViewCounts: false }), allowedDays: days });
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(`${apiUrl}/api/admin/scanner-staff/${account.id}/assignments`, { method: 'PUT', headers: headers(), body: JSON.stringify({ eventAssignments: next }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Unable to save festival work dates.');
+      setNotice(`Festival work dates updated for ${account.username}.`); await loadStaff();
+    } catch (saveError) { setError(saveError instanceof Error ? saveError.message : 'Unable to save festival work dates.'); }
     finally { setBusy(false); }
   };
 
@@ -208,7 +277,17 @@ export default function ScannerStaffManagement() {
           <div><h3 className="text-sm font-semibold text-slate-800">By staff member</h3>{activity.byStaff.length ? <ul className="mt-2 divide-y rounded-lg border">{activity.byStaff.map((item) => <li key={item.username} className="flex justify-between gap-3 px-3 py-2 text-sm"><span>{item.username}</span><span className="text-slate-500">{item.total} actions · {item.errors} errors</span></li>)}</ul> : <p className="mt-2 text-sm text-slate-500">No activity recorded yet.</p>}</div>
           <div><h3 className="text-sm font-semibold text-slate-800">By event</h3>{activity.byEvent.length ? <ul className="mt-2 divide-y rounded-lg border">{activity.byEvent.map((item) => <li key={item.title} className="flex justify-between gap-3 px-3 py-2 text-sm"><span className="truncate">{item.title}</span><span className="shrink-0 text-slate-500">{item.total} actions · {item.errors} errors</span></li>)}</ul> : <p className="mt-2 text-sm text-slate-500">No event activity recorded yet.</p>}</div>
         </div>}
-        {activity && <div className="overflow-x-auto"><h3 className="mb-2 text-sm font-semibold text-slate-800">Recent activity and errors</h3>{activity.recent.length ? <table className="w-full min-w-[760px] text-left text-xs"><thead className="bg-slate-50 text-slate-600"><tr>{['Time', 'Staff', 'Event', 'Action', 'Result', 'Error / status', 'Time'].map((item) => <th key={item} className="px-3 py-2 font-medium">{item}</th>)}</tr></thead><tbody className="divide-y">{activity.recent.map((item) => <tr key={item.id}><td className="px-3 py-2">{new Date(item.createdAt).toLocaleString()}</td><td className="px-3 py-2">{item.username}</td><td className="px-3 py-2">{item.eventTitle}</td><td className="px-3 py-2 font-mono">{item.action}</td><td className={`px-3 py-2 font-semibold ${item.outcome === 'error' ? 'text-red-700' : 'text-emerald-700'}`}>{item.outcome}</td><td className="px-3 py-2">{item.errorCode || item.statusCode}</td><td className="px-3 py-2">{item.durationMs} ms</td></tr>)}</tbody></table> : <p className="rounded-lg border p-4 text-sm text-slate-500">No scanner activity yet. New staff actions and API errors will appear here.</p>}</div>}
+        {activity && <div className="overflow-x-auto">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-800">Recent activity and errors</h3>
+            <div className="flex items-center gap-2">
+              {activity.recent.length > 0 && <button type="button" disabled={busy} onClick={toggleAllRecent} className="rounded-md border px-3 py-1.5 text-xs font-medium text-slate-700 disabled:opacity-50">{allRecentSelected ? 'Clear selection' : 'Select all shown'}</button>}
+              <button type="button" disabled={busy || selectedActivityIds.length === 0} onClick={() => void deleteSelectedActivity()} className="rounded-md bg-red-700 px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Delete selected{selectedActivityIds.length ? ` (${selectedActivityIds.length})` : ''}</button>
+            </div>
+          </div>
+          <p className="mb-2 text-xs text-slate-500">Select log rows to remove test activity. This does not delete bookings, tickets, scanner accounts, or wristband records.</p>
+          {activity.recent.length ? <table className="w-full min-w-[800px] text-left text-xs"><thead className="bg-slate-50 text-slate-600"><tr><th className="w-9 px-3 py-2"><input aria-label="Select all shown activity records" type="checkbox" checked={allRecentSelected} onChange={toggleAllRecent} disabled={busy} /></th>{['Time', 'Staff', 'Event', 'Action', 'Result', 'Error / status', 'Duration'].map((item) => <th key={item} className="px-3 py-2 font-medium">{item}</th>)}</tr></thead><tbody className="divide-y">{activity.recent.map((item) => <tr key={item.id}><td className="px-3 py-2"><input aria-label={`Select activity from ${item.username} at ${new Date(item.createdAt).toLocaleString()}`} type="checkbox" checked={selectedActivityIds.includes(item.id)} onChange={() => toggleActivitySelection(item.id)} disabled={busy} /></td><td className="px-3 py-2">{new Date(item.createdAt).toLocaleString()}</td><td className="px-3 py-2">{item.username}</td><td className="px-3 py-2">{item.eventTitle}</td><td className="px-3 py-2 font-mono">{item.action}</td><td className={`px-3 py-2 font-semibold ${item.outcome === 'error' ? 'text-red-700' : 'text-emerald-700'}`}>{item.outcome}</td><td className="px-3 py-2">{item.errorCode || item.statusCode}</td><td className="px-3 py-2">{item.durationMs} ms</td></tr>)}</tbody></table> : <p className="rounded-lg border p-4 text-sm text-slate-500">No scanner activity yet. New staff actions and API errors will appear here.</p>}
+        </div>}
       </section>
 
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
@@ -242,6 +321,18 @@ export default function ScannerStaffManagement() {
                       return <div key={event._id} className="rounded-md border px-2 py-2 text-xs text-slate-700">
                         <label className="flex items-center gap-1.5 font-medium"><input type="checkbox" checked={checked} disabled={busy} onChange={(e) => void saveAssignment(account, event._id, e.target.checked)} />{event.title}</label>
                         {checked && <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 pl-5 text-slate-600">{([['canScan', 'Scan'], ['canIssueWristbands', 'Issue bands'], ['canSellOnsite', 'Box office'], ['canViewCounts', 'View counts']] as const).map(([key, title]) => <label key={key} className="flex items-center gap-1"><input type="checkbox" disabled={busy} checked={account.eventAssignments == null ? key === 'canScan' : Boolean(assignment?.[key])} onChange={(e) => void setPermission(account, event._id, key, e.target.checked)} />{title}</label>)}</div>}
+                        {checked && festivalWorkDays(event).length > 0 && <div className="mt-3 border-t pt-2 pl-5">
+                          <p className="mb-1 font-semibold text-slate-700">Allowed festival days</p>
+                          <div className="flex flex-wrap gap-x-3 gap-y-1">
+                            {festivalWorkDays(event).map((day) => {
+                              const selectedDays = assignment?.allowedDays || festivalWorkDays(event);
+                              return <label key={day} className="flex items-center gap-1"><input type="checkbox" disabled={busy} checked={selectedDays.includes(day)} onChange={(e) => {
+                                const nextDays = e.target.checked ? [...selectedDays, day] : selectedDays.filter((value) => value !== day);
+                                if (nextDays.length) void setAllowedDays(account, event, nextDays);
+                              }} />{workDayLabel(day)}</label>;
+                            })}
+                          </div>
+                        </div>}
                         {checked && <div className="mt-2 flex flex-wrap gap-2 pl-5">
                           {(account.eventAssignments == null
                             ? !event.wristbandTrackingEnabled

@@ -10,6 +10,8 @@ const MerchItemSchema = new mongoose.Schema(
     quantity: { type: Number, required: true, min: 1 },
     price: { type: Number, required: true, min: 0 },
     taxRate: { type: Number, default: 0 },
+    hsn: { type: String, trim: true },
+    gstRate: { type: Number },
     image: { type: String }
   },
   { _id: false }
@@ -19,6 +21,7 @@ const ShippingAddressSchema = new mongoose.Schema(
   {
     fullName: { type: String, required: true, trim: true },
     phone: { type: String, required: true, trim: true },
+    email: { type: String, trim: true },
     addressLine1: { type: String, required: true, trim: true },
     addressLine2: { type: String, trim: true },
     city: { type: String, required: true, trim: true },
@@ -51,6 +54,25 @@ const PaymentSnapshotSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const WebhookDeliverySchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ['pending', 'delivered', 'exhausted', 'disabled'],
+      index: true,
+    },
+    attemptCount: { type: Number, default: 0 },
+    lastAttemptAt: { type: Date },
+    nextAttemptAt: { type: Date },
+    deliveredAt: { type: Date },
+    lastStatusCode: { type: Number },
+    lastError: { type: String },
+    lastDeliveryId: { type: String },
+    needsAdminIntervention: { type: Boolean, default: false },
+  },
+  { _id: false }
+);
+
 const MerchOrderSchema = new mongoose.Schema(
   {
     sessionId: { type: String, required: true, index: true },
@@ -77,9 +99,29 @@ const MerchOrderSchema = new mongoose.Schema(
       index: true
     },
     source: { type: String, default: 'hornbill-merch' },
+    shippingStatus: {
+      type: String,
+      enum: ['confirmed', 'processing', 'packed', 'shipped', 'in_transit', 'out_for_delivery', 'delivered', 'returned', 'cancelled'],
+      default: 'confirmed',
+      index: true
+    },
+    courierName: { type: String, default: '' },
+    awbNumber: { type: String, default: '', index: true },
+    trackingUrl: { type: String, default: '' },
+    shippingRemarks: { type: String, default: '' },
+    shippedAt: { type: Date },
+    deliveredAt: { type: Date },
+    statusHistory: [
+      {
+        status: { type: String },
+        remarks: { type: String },
+        updatedAt: { type: Date, default: Date.now }
+      }
+    ],
     metadata: { type: mongoose.Schema.Types.Mixed },
     cartSnapshot: { type: mongoose.Schema.Types.Mixed },
-    payment: { type: PaymentSnapshotSchema }
+    payment: { type: PaymentSnapshotSchema },
+    webhookDelivery: { type: WebhookDeliverySchema }
   },
   {
     timestamps: true
@@ -88,5 +130,6 @@ const MerchOrderSchema = new mongoose.Schema(
 
 MerchOrderSchema.index({ sessionId: 1, user: 1 });
 MerchOrderSchema.index({ 'payment.gatewayOrderId': 1 });
+MerchOrderSchema.index({ 'webhookDelivery.status': 1, 'webhookDelivery.nextAttemptAt': 1 });
 
 module.exports = mongoose.model('MerchOrder', MerchOrderSchema);

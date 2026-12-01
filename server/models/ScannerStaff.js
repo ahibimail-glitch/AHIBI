@@ -6,6 +6,8 @@ const EventAssignmentSchema = new mongoose.Schema({
   canIssueWristbands: { type: Boolean, default: false },
   canSellOnsite: { type: Boolean, default: false },
   canViewCounts: { type: Boolean, default: false },
+  // Missing means legacy access to every event day; explicit dates restrict Hornbill staff.
+  allowedDays: { type: [String], default: undefined },
 }, { _id: false });
 
 const scannerStaffSchema = new mongoose.Schema({

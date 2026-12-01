@@ -1,0 +1,375 @@
+{
+  "currency": "INR",
+  "pricesIncludeGst": true,
+  "freeShippingIndia": true,
+  "products": [
+    {
+      "id": "HBF-RNT",
+      "sku": "HBF-RNT",
+      "name": "Classic Round-Neck Tee",
+      "category": "Apparel",
+      "price": 535,
+      "image": "/hornbill-merch/HBF-RNT.jpg",
+      "description": "Festival art on a 180 GSM, 100% bio-washed cotton tee.",
+      "details": [
+        "Regular round neck",
+        "S–XXL",
+        "3 designs · 4 colours"
+      ],
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "colors": [
+        "Black",
+        "White",
+        "Navy",
+        "Cream"
+      ],
+      "designs": [
+        "Bamboo Grove",
+        "Kisama Lily",
+        "Rhododendron Bloom"
+      ],
+      "sizeChart": {
+        "Chest": [
+          "38",
+          "40",
+          "42",
+          "44",
+          "46"
+        ],
+        "Length": [
+          "26",
+          "27",
+          "28",
+          "29",
+          "30"
+        ],
+        "Sleeve": [
+          "8",
+          "8.5",
+          "9",
+          "9.5",
+          "10.5"
+        ]
+      }
+    },
+    {
+      "id": "HBF-OST",
+      "sku": "HBF-OST",
+      "name": "Oversized Tee",
+      "category": "Apparel",
+      "price": 585,
+      "image": "/hornbill-merch/HBF-OST.jpg",
+      "description": "A relaxed drop-shoulder fit in 180 GSM, 100% bio-washed cotton.",
+      "details": [
+        "Oversized / drop shoulder",
+        "S–XXL",
+        "3 designs · 2 colours"
+      ],
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "colors": [
+        "Black",
+        "White"
+      ],
+      "designs": [
+        "Bamboo Grove",
+        "Kisama Lily",
+        "Rhododendron Bloom"
+      ],
+      "sizeChart": {
+        "Chest": [
+          "42",
+          "44",
+          "46",
+          "48",
+          "50"
+        ],
+        "Length": [
+          "27.5",
+          "28",
+          "28.5",
+          "29",
+          "29.5"
+        ],
+        "Sleeve": [
+          "8.5",
+          "9",
+          "9.5",
+          "10",
+          "10.5"
+        ]
+      }
+    },
+    {
+      "id": "HBF-HD320",
+      "sku": "HBF-HD320",
+      "name": "Pullover Hoodie",
+      "category": "Apparel",
+      "price": 999,
+      "image": "/hornbill-merch/HBF-HD320.jpg",
+      "description": "Warm 320 GSM poly-cotton, 3-thread fleece with kangaroo pocket.",
+      "details": [
+        "Regular pullover fit",
+        "S–XXL",
+        "3 designs · 3 colours"
+      ],
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "colors": [
+        "Black",
+        "White",
+        "Off-white"
+      ],
+      "designs": [
+        "Bamboo Grove",
+        "Kisama Lily",
+        "Rhododendron Bloom"
+      ],
+      "sizeChart": {
+        "Chest": [
+          "38",
+          "40",
+          "42",
+          "44",
+          "46"
+        ],
+        "Length": [
+          "27",
+          "28",
+          "29",
+          "30",
+          "31"
+        ],
+        "Shoulder": [
+          "16.5",
+          "17.5",
+          "18.5",
+          "19.5",
+          "20.5"
+        ],
+        "Sleeve": [
+          "23.5",
+          "24",
+          "24.5",
+          "25",
+          "25.5"
+        ]
+      }
+    },
+    {
+      "id": "HBF-SWT",
+      "sku": "HBF-SWT",
+      "name": "Crew Sweatshirt",
+      "category": "Apparel",
+      "price": 800,
+      "image": "/hornbill-merch/HBF-SWT.jpg",
+      "description": "A soft 320 GSM cotton, 3-thread fleece crew neck.",
+      "details": [
+        "Regular crew neck",
+        "S–XXL",
+        "3 designs · 2 colours"
+      ],
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "colors": [
+        "Black",
+        "White"
+      ],
+      "designs": [
+        "Bamboo Grove",
+        "Kisama Lily",
+        "Rhododendron Bloom"
+      ],
+      "sizeChart": {
+        "Chest": [
+          "38",
+          "40",
+          "42",
+          "44",
+          "46"
+        ],
+        "Length": [
+          "27",
+          "28",
+          "29",
+          "30",
+          "31"
+        ],
+        "Shoulder": [
+          "16.5",
+          "17.5",
+          "18.5",
+          "19.5",
+          "20.5"
+        ],
+        "Sleeve": [
+          "23.5",
+          "24",
+          "24.5",
+          "25",
+          "25.5"
+        ]
+      }
+    },
+    {
+      "id": "HBF-TOTE",
+      "sku": "HBF-TOTE",
+      "name": "Canvas Tote Bag",
+      "category": "Carry",
+      "price": 370,
+      "image": "/hornbill-merch/HBF-TOTE.jpg",
+      "description": "A sturdy canvas carry-all, 16 × 14 in (40 × 35 cm), with long shoulder straps.",
+      "details": [
+        "Front print",
+        "Canvas",
+        "Natural or black"
+      ],
+      "colors": [
+        "Black",
+        "Natural"
+      ],
+      "designs": [
+        "Hornbill in Bloom",
+        "Postcard Hornbill"
+      ]
+    },
+    {
+      "id": "HBF-MUG",
+      "sku": "HBF-MUG",
+      "name": "Festival Coffee Mug",
+      "category": "Home",
+      "price": 420,
+      "image": "/hornbill-merch/HBF-MUG.jpg",
+      "description": "White glossy ceramic mug with full-colour Hornbill Festival art.",
+      "details": [
+        "Ceramic",
+        "Glossy finish",
+        "Hand wash recommended"
+      ],
+      "designs": [
+        "Hornbill Festival"
+      ]
+    },
+    {
+      "id": "HBF-BDG",
+      "sku": "HBF-BDG",
+      "name": "Round Pin Badges · Pack of 10",
+      "category": "Collectibles",
+      "price": 470,
+      "image": "/hornbill-merch/HBF-BDG.jpg",
+      "description": "58 mm glossy round pin badges with a secure safety pin.",
+      "details": [
+        "7 festival designs",
+        "Choose any 10",
+        "Mix designs in one pack"
+      ],
+      "designs": [
+        "Bamboo Grove",
+        "Hornbill in Bloom",
+        "Kisama Lily",
+        "Orchid",
+        "Rhododendron Bloom",
+        "Shoots",
+        "Postcard Hornbill"
+      ],
+      "packSize": 10,
+      "packLabel": "10 badges"
+    },
+    {
+      "id": "HBF-STK",
+      "sku": "HBF-STK",
+      "name": "Die-cut Stickers · Pack of 10",
+      "category": "Collectibles",
+      "price": 270,
+      "image": "/hornbill-merch/HBF-STK.jpg",
+      "description": "Die-cut festival stickers with a clean white border, up to 3 × 3 in.",
+      "details": [
+        "7 festival designs",
+        "Choose any 10",
+        "Mix designs in one pack"
+      ],
+      "designs": [
+        "Bamboo Grove",
+        "Hornbill in Bloom",
+        "Kisama Lily",
+        "Orchid",
+        "Rhododendron Bloom",
+        "Shoots",
+        "Postcard Hornbill"
+      ],
+      "packSize": 10,
+      "packLabel": "10 stickers"
+    },
+    {
+      "id": "HBF-KEY",
+      "sku": "HBF-KEY",
+      "name": "Acrylic Keyrings · Pack of 5",
+      "category": "Collectibles",
+      "price": 350,
+      "image": "/hornbill-merch/HBF-KEY.jpg",
+      "description": "Full-colour, clear acrylic keyrings, cut to the shape of each design.",
+      "details": [
+        "7 festival designs",
+        "Choose any 5",
+        "Mix designs in one pack"
+      ],
+      "designs": [
+        "Bamboo Grove",
+        "Hornbill in Bloom",
+        "Kisama Lily",
+        "Orchid",
+        "Rhododendron Bloom",
+        "Shoots",
+        "Postcard Hornbill"
+      ],
+      "packSize": 5,
+      "packLabel": "5 keyrings"
+    },
+    {
+      "id": "HBF-MAG",
+      "sku": "HBF-MAG",
+      "name": "Fridge Magnets · Pack of 5",
+      "category": "Collectibles",
+      "price": 500,
+      "image": "/hornbill-merch/HBF-MAG.jpg",
+      "description": "Colourful die-cut magnets featuring the festival’s signature illustrations.",
+      "details": [
+        "7 festival designs",
+        "Choose any 5",
+        "Mix designs in one pack"
+      ],
+      "designs": [
+        "Bamboo Grove",
+        "Hornbill in Bloom",
+        "Kisama Lily",
+        "Orchid",
+        "Rhododendron Bloom",
+        "Shoots",
+        "Postcard Hornbill"
+      ],
+      "packSize": 5,
+      "packLabel": "5 magnets"
+    }
+  ]
+}

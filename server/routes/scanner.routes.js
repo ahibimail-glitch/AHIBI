@@ -10,13 +10,29 @@ const scannerActivityAudit = require('../middlewares/scannerActivityAudit');
 const { CheckInError, checkInBooking } = require('../services/bookingCheckInService');
 const { CheckOutError, checkOutBooking } = require('../services/bookingCheckOutService');
 const onSpotBookingController = require('../controllers/onSpotBookingController');
+const { festivalDates, dateKey } = require('../services/hornbillFestivalAccess');
 
-function permissionFor(req, eventId, permission = 'canScan') {
+function permissionFor(req, eventId, permission = 'canScan', workDate = '') {
   const assignments = req.scannerStaff?.eventAssignments;
   // Accounts created before assignments existed keep their scanner-only access.
   if (assignments == null) return permission === 'canScan';
   const assignment = assignments.find((item) => String(item.event) === String(eventId));
-  return Boolean(assignment && assignment[permission]);
+  if (!assignment || !assignment[permission]) return false;
+  return !Array.isArray(assignment.allowedDays) || !assignment.allowedDays.length || !workDate || assignment.allowedDays.includes(workDate);
+}
+
+async function festivalBookingDateAllowed(req, eventId, bookingId, workDate) {
+  const event = await Event.findById(eventId).select('title slug startDate').lean();
+  const dates = festivalDates(event);
+  if (!dates.length) return true;
+  const booking = await Booking.findById(bookingId).select('event selectedDate').lean();
+  if (!booking || String(booking.event) !== String(eventId)) return false;
+  const ticketDate = dateKey(booking.selectedDate);
+  const requestedDate = workDate || ticketDate;
+  if (!requestedDate || ticketDate !== requestedDate || !dates.includes(requestedDate)) return false;
+  const assignment = req.scannerStaff?.eventAssignments?.find((item) => String(item.event) === String(eventId));
+  if (Array.isArray(assignment?.allowedDays) && assignment.allowedDays.length && !assignment.allowedDays.includes(requestedDate)) return false;
+  return true;
 }
 
 const router = express.Router();
@@ -100,7 +116,7 @@ router.get('/wristbands/:eventId/report', (req, res, next) => {
 
 router.post('/on-spot', async (req, res, next) => {
   const eventId = String(req.body?.eventId || '');
-  if (!permissionFor(req, eventId, 'canSellOnsite')) {
+  if (!permissionFor(req, eventId, 'canSellOnsite', typeof req.body?.selectedDate === 'string' ? req.body.selectedDate : '')) {
     return res.status(403).json({ message: 'You are not assigned to sell tickets at this box office.', code: 'BOX_OFFICE_PERMISSION_REQUIRED' });
   }
   try {
@@ -204,15 +220,20 @@ router.get('/check-in-history', async (req, res) => {
 
 router.post('/verify-ticket', async (req, res) => {
   try {
-    const { bookingId, eventId } = req.body || {};
+    const { bookingId, eventId, ticketToken, festivalDate } = req.body || {};
     if (!bookingId || !eventId) {
       return res.status(400).json({ message: 'Booking ID and event ID are required.', status: 'INVALID' });
     }
     if (!permissionFor(req, eventId)) return res.status(403).json({ message: 'You are not assigned to this event.', status: 'FORBIDDEN' });
+    if (!(await festivalBookingDateAllowed(req, eventId, bookingId, festivalDate))) return res.status(403).json({ message: 'This Hornbill ticket is for a different date or that date is not assigned to you.', status: 'FORBIDDEN' });
 
     const booking = await timedDatabase(req, 'verify-booking-db', () => Booking.findById(bookingId)
-      .select('event status ticketType user createdAt checkedInAt'));
+      .select('event status ticketType user createdAt checkedInAt +ticketQrToken'));
     if (!booking) return res.status(404).json({ message: 'Booking not found.', status: 'INVALID' });
+
+    if (booking.ticketQrToken && booking.ticketQrToken !== ticketToken) {
+      return res.status(200).json({ message: 'This ticket QR code has been replaced. Please use the latest ticket from your AHIBI dashboard.', status: 'INVALID' });
+    }
 
     if (!['confirmed', 'checked-in'].includes(booking.status)) {
       return res.status(200).json({ message: 'This ticket is not active for entry.', status: 'INVALID' });
@@ -271,18 +292,20 @@ router.post('/verify-ticket', async (req, res) => {
 
 router.post('/check-in', async (req, res) => {
   try {
-    const { bookingId, eventId, requestId } = req.body || {};
+    const { bookingId, eventId, requestId, ticketToken, festivalDate } = req.body || {};
     const idempotencyKey = requestId || req.get('Idempotency-Key');
     if (!bookingId || !eventId) {
       return res.status(400).json({ message: 'Booking ID and event ID are required.', code: 'CHECK_IN_IDENTITY_REQUIRED' });
     }
     if (!permissionFor(req, eventId)) return res.status(403).json({ message: 'You are not assigned to this event.', code: 'EVENT_NOT_ASSIGNED' });
+    if (!(await festivalBookingDateAllowed(req, eventId, bookingId, festivalDate))) return res.status(403).json({ message: 'This Hornbill ticket is for a different date or that date is not assigned to you.', code: 'HORNBILL_DATE_NOT_ASSIGNED' });
     const result = await checkInBooking({
       bookingId,
       eventId,
       requestId: idempotencyKey,
       scannerStaffId: String(req.scannerStaff._id),
       canIssueWristbands: permissionFor(req, eventId, 'canIssueWristbands'),
+      ticketToken,
     }, {
       onDatabaseTiming: (name, elapsedMs, startedAt, endedAt) =>
         req.scannerTiming?.recordDatabase(name, elapsedMs, startedAt, endedAt),

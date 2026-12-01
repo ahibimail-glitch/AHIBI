@@ -148,6 +148,7 @@ export default function CheckoutPage() {
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [paymentPending, setPaymentPending] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [selectedHornbillDate, setSelectedHornbillDate] = useState("");
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [couponCode, setCouponCode] = useState("");
   const [couponApplying, setCouponApplying] = useState(false);
@@ -207,6 +208,7 @@ export default function CheckoutPage() {
   // HMF event state
   const [selectedCountry, setSelectedCountry] = useState('');
   const [selectedState, setSelectedState] = useState('');
+  const [visitorType, setVisitorType] = useState('');
 
   const HMF_id = ["691b1066a9a25d4fec36f96c", "691b13caa9a25d4fec36fa70", "691b146fa9a25d4fec36fb25", "691b14f1a9a25d4fec36fbd7", "691b156ea9a25d4fec36fc8d", "691b15c5a9a25d4fec36fd3a", "691b15faa9a25d4fec36fd3f", "691b162ca9a25d4fec36fd44", "691b1771a9a25d4fec36feaf", "6927db2d2cd1c48b94f5b9e5", "6927f5532cd1c48b94f5bd94", "6927f5f02cd1c48b94f5be37", "6927f61d2cd1c48b94f5be3d", "6927f66e2cd1c48b94f5be88", "6927f69c2cd1c48b94f5be8c", "6927f6cf2cd1c48b94f5be91", "6927f7102cd1c48b94f5bedb", "6927f73c2cd1c48b94f5bee0", "6927f7a32cd1c48b94f5bf36", "6927f7dd2cd1c48b94f5bf3b"];
   const HF_id = ["6927db2d2cd1c48b94f5b9e5",
@@ -219,10 +221,15 @@ export default function CheckoutPage() {
   const isHMFEvent = HMF_id.includes(eventId) || isHornbillMusicFestival;
   const isHFEvent = HF_id.includes(eventId) || isHornbillDayFestival;
   const hornbillFeeSplit = isHornbillMusicFestival
-    ? { ticketFee: 200, sustainability: 50, total: 250 }
+    ? { ticketFee: 150, sustainability: 50, total: 200 }
     : isHornbillDayFestival
       ? { ticketFee: 100, sustainability: 50, total: 150 }
       : null;
+  const hornbillDateOptions = isHornbillMusicFestival
+    ? Array.from({ length: 9 }, (_, index) => `2026-12-${String(index + 2).padStart(2, "0")}`)
+    : isHornbillDayFestival
+      ? Array.from({ length: 10 }, (_, index) => `2026-12-${String(index + 1).padStart(2, "0")}`)
+      : [];
   const isSpecial = eventId === "68c2c33eb6ef88c76f50ce7c";
   const isAdmitEvent = eventId === "6ab29573107ecaa252c1d3be";
   const CHEESE_EVENT_ID = "6a28ecaba70d7b412aa9efb4";
@@ -257,7 +264,16 @@ export default function CheckoutPage() {
   const availableStates = statesByCountry[selectedCountry] || [];
   const sortedStates = [...availableStates].sort();
 
-  const isFormComplete = !isHMFEvent || (selectedCountry !== '' && (availableStates.length === 0 ? selectedState.trim() !== '' : selectedState !== ''));
+  const isHornbillTicket = isHFEvent || isHMFEvent;
+  const isVisitorOriginComplete = visitorType === 'Local'
+    ? selectedCountry === 'India' && selectedState === 'Nagaland'
+    : visitorType === 'Domestic'
+      ? selectedCountry === 'India' && Boolean(selectedState)
+      : visitorType === 'International'
+        ? Boolean(selectedCountry && selectedCountry !== 'India')
+        : false;
+  const isFormComplete = (!isHornbillTicket || isVisitorOriginComplete) &&
+    (!isHornbillTicket || Boolean(selectedHornbillDate));
 
   const bookingCutoff = (() => {
     if (!event) return null;
@@ -566,7 +582,7 @@ export default function CheckoutPage() {
 
   const handleAddTicket = (ticket: TicketType) => {
     if (!isFormComplete) {
-      toast.error(isHMFEvent ? "Please select your country and state first" : "Please fill in all required fields");
+      toast.error((isHFEvent || isHMFEvent) && !selectedHornbillDate ? "Please select the festival date first" : isHMFEvent ? "Please select your visitor type and origin first" : "Please fill in all required fields");
       return;
     }
 
@@ -661,6 +677,7 @@ export default function CheckoutPage() {
 
       const tickets = Array.from(selectedTickets.values()).map(item => ({
         ticketType: item.ticket.name,
+        ticketTypeId: item.ticket._id,
         quantity: item.quantity,
         price: item.ticket.price,
       }));
@@ -722,6 +739,10 @@ export default function CheckoutPage() {
       toast.error(isFreeEvent ? "Please confirm your RSVP" : "Please select at least one ticket");
       return;
     }
+    if (hornbillFeeSplit && !hornbillDateOptions.includes(selectedHornbillDate)) {
+      toast.error("Please choose the date you want to attend.");
+      return;
+    }
     if (isNuscHomeMatchEvent && !hasRequiredGeneralZones) {
       toast.error("Select an available seating zone for your General Pass before continuing");
       return;
@@ -756,12 +777,18 @@ export default function CheckoutPage() {
       toast.error(msg);
       return;
     }
-    if (isHMFEvent && !isFormComplete) {
-      toast.error("Please select your country and state before booking");
+    if (!isFormComplete) {
+      toast.error((isHFEvent || isHMFEvent) && !selectedHornbillDate
+        ? "Please select your festival date before booking"
+        : "Please select your visitor type and origin before booking");
       return;
     }
     if (selectedTickets.size === 0) {
       toast.error(isFreeEvent ? "Please confirm your RSVP" : "Please select at least one ticket type");
+      return;
+    }
+    if (hornbillFeeSplit && !hornbillDateOptions.includes(selectedHornbillDate)) {
+      toast.error("Please choose the date you want to attend.");
       return;
     }
     if (isNuscHomeMatchEvent && !hasRequiredGeneralZones) {
@@ -864,7 +891,8 @@ export default function CheckoutPage() {
                 quantity: 1,
                 price: 0,
                 ticketType: ticket.name,
-                ...(isHMFEvent && { country: selectedCountry, state: selectedState }),
+                ...(isHornbillTicket && { country: selectedCountry, state: selectedState, visitorType }),
+                ...((isHFEvent || isHMFEvent) && { selectedDate: selectedHornbillDate }),
               }),
             });
             const data = await resp.json();
@@ -928,17 +956,20 @@ export default function CheckoutPage() {
             bookingDetails: {
               event: event,
               user: user,
+              ...((isHFEvent || isHMFEvent) && { selectedDate: selectedHornbillDate }),
               tickets: Array.from(selectedTickets.values()).map(item => ({
                 ticketType: item.ticket.name,
+                ticketTypeId: item.ticket._id,
                 quantity: item.quantity,
                 price: item.ticket.price,
                 ...(item.ticket.name === NUSC_PASS_TICKET_TYPE_NAMES["general-single"] && {
                   zone: selectedGeneralZones[item.ticket._id],
                 }),
               })),
-              ...(isHMFEvent && {
+              ...(isHornbillTicket && {
                 country: selectedCountry,
                 state: selectedState,
+                visitorType,
               }),
             },
             ...(!isNuscHomeMatchEvent && appliedCoupon ? { coupon: { code: appliedCoupon.code } } : {}),
@@ -946,7 +977,15 @@ export default function CheckoutPage() {
         }
       );
 
-      const orderData = await orderResponse.json();
+      const orderResponseText = await orderResponse.text();
+      let orderData: any;
+      try {
+        orderData = orderResponseText ? JSON.parse(orderResponseText) : {};
+      } catch {
+        throw new Error(orderResponse.ok
+          ? "The payment service returned an invalid response. Please try again."
+          : (orderResponseText || "Failed to create payment order"));
+      }
       if (orderResponse.ok && isNuscHomeMatchEvent && orderData.alreadyCompleted) {
         if (nuscCheckoutScope && nuscCheckoutRequestId) {
           clearNuscCheckoutRequestId(nuscCheckoutScope, nuscCheckoutRequestId);
@@ -985,17 +1024,20 @@ export default function CheckoutPage() {
                 bookingDetails: {
                   event: event,
                   user: user,
+                  ...((isHFEvent || isHMFEvent) && { selectedDate: selectedHornbillDate }),
                   tickets: Array.from(selectedTickets.values()).map(item => ({
                     ticketType: item.ticket.name,
+                    ticketTypeId: item.ticket._id,
                     quantity: item.quantity,
                     price: item.ticket.price,
                     ...(item.ticket.name === NUSC_PASS_TICKET_TYPE_NAMES["general-single"] && {
                       zone: selectedGeneralZones[item.ticket._id],
                     }),
                   })),
-                  ...(isHMFEvent && {
+                  ...(isHornbillTicket && {
                     country: selectedCountry,
                     state: selectedState,
+                    visitorType,
                   }),
                 ...(!isNuscHomeMatchEvent && appliedCoupon ? {
                     coupon: {
@@ -1315,46 +1357,44 @@ export default function CheckoutPage() {
         <div className={`max-w-full mx-auto px-4 py-8 sm:max-w-4xl ${isNuscHomeMatchEvent ? "pb-40 lg:pb-8" : ""}`}>
           {currentStep === 1 && (
             <>
-              {/* HMF Country Selection */}
-              {isHMFEvent && (
-                <div className="mb-8 p-6 bg-gray-50 rounded-lg">
-                  <h3 className="text-lg font-bold text-gray-900 mb-4">Visitor Information</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Hornbill visitor origin */}
+              {(isHFEvent || isHMFEvent) && (
+                <div className="mb-8 rounded-lg bg-gray-50 p-6">
+                  <h3 className="mb-4 text-lg font-bold text-gray-900">Visitor Information</h3>
+                  <div className="mb-4">
+                    <label className="mb-2 block text-sm font-medium text-gray-700">Visitor type *</label>
+                    <Select value={visitorType} onValueChange={(value) => {
+                      setVisitorType(value);
+                      setSelectedCountry(value === 'Local' || value === 'Domestic' ? 'India' : '');
+                      setSelectedState(value === 'Local' ? 'Nagaland' : '');
+                    }}>
+                      <SelectTrigger className="w-full"><SelectValue placeholder="Select Local, Domestic, or International" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Local">Local (Nagaland)</SelectItem>
+                        <SelectItem value="Domestic">Domestic (India)</SelectItem>
+                        <SelectItem value="International">International</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {visitorType === 'Local' && <p className="rounded-md border bg-white p-3 text-sm text-gray-700">Origin: Nagaland, India</p>}
+                  {visitorType === 'Domestic' && (
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Country *</label>
-                      <Select value={selectedCountry} onValueChange={setSelectedCountry}>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select your country" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {sortedCountries.map((country) => (
-                            <SelectItem key={country} value={country}>{country}</SelectItem>
-                          ))}
-                        </SelectContent>
+                      <label className="mb-2 block text-sm font-medium text-gray-700">State or union territory *</label>
+                      <Select value={selectedState} onValueChange={setSelectedState}>
+                        <SelectTrigger className="w-full"><SelectValue placeholder="Select your state" /></SelectTrigger>
+                        <SelectContent>{sortedStates.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
+                  )}
+                  {visitorType === 'International' && (
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">State/Province *</label>
-                      {sortedStates.length > 0 ? (
-                        <Select value={selectedState} onValueChange={setSelectedState}>
-                          <SelectTrigger className="w-full">
-                            <SelectValue placeholder="Select your state" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {sortedStates.map((state) => (
-                              <SelectItem key={state} value={state}>{state}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <Input
-                          placeholder="Enter your state/province"
-                          value={selectedState}
-                          onChange={(e) => setSelectedState(e.target.value)}
-                        />
-                      )}
+                      <label className="mb-2 block text-sm font-medium text-gray-700">Country *</label>
+                      <Select value={selectedCountry} onValueChange={setSelectedCountry}>
+                        <SelectTrigger className="w-full"><SelectValue placeholder="Select your country" /></SelectTrigger>
+                        <SelectContent>{sortedCountries.filter((item) => item !== 'India').map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
+                      </Select>
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
 
@@ -1362,6 +1402,31 @@ export default function CheckoutPage() {
               <div className="mb-8">
                 <h2 className="text-lg font-bold text-gray-900 mb-2">{isFreeEvent ? 'Confirm RSVP' : 'Select Tickets'}</h2>
                 <p className="text-sm text-gray-600 mb-6">{isFreeEvent ? 'Confirm your attendance for this free event' : 'You can add up to 10 tickets only'}</p>
+
+                {hornbillFeeSplit && (
+                  <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+                    <label htmlFor="hornbill-attendance-date" className="mb-2 block text-sm font-semibold text-gray-900">
+                      Choose your visit date <span className="text-red-600">*</span>
+                    </label>
+                    <p className="mb-3 text-sm text-gray-600">
+                      Your ticket will be valid only for the date you select.
+                    </p>
+                    <select
+                      id="hornbill-attendance-date"
+                      value={selectedHornbillDate}
+                      onChange={(event) => setSelectedHornbillDate(event.target.value)}
+                      required
+                      className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-base text-gray-900 outline-none focus:border-red-600 focus:ring-2 focus:ring-red-100"
+                    >
+                      <option value="">Select a date</option>
+                      {hornbillDateOptions.map((date) => (
+                        <option key={date} value={date}>
+                          {new Date(`${date}T12:00:00`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div className="space-y-4">
                   {event.ticketTypes && event.ticketTypes.length > 0 ? (
@@ -1424,7 +1489,11 @@ export default function CheckoutPage() {
 
                             {isExpanded && (
                               <div className="mb-4 text-sm text-gray-700">
-                                <p className="mb-2">{ticket.description}</p>
+                                <p className="mb-2">
+                                  {isHMFEvent && hornbillFeeSplit
+                                    ? `₹${hornbillFeeSplit.ticketFee} ticket fee + ₹${hornbillFeeSplit.sustainability} Festival Sustainability Fund. Total ₹${hornbillFeeSplit.total} per person. One entry.`
+                                    : ticket.description}
+                                </p>
                                 {ticket.benefits && ticket.benefits.length > 0 && (
                                   <ul className="space-y-1">
                                     {ticket.benefits.map((benefit, i) => (
@@ -1663,6 +1732,13 @@ export default function CheckoutPage() {
                         Code {appliedCoupon.code} applied
                       </p>
                     )}
+                  </div>
+                )}
+
+                {hornbillFeeSplit && selectedHornbillDate && (
+                  <div className="mt-5 flex items-center justify-between rounded-xl bg-amber-50 px-4 py-3 text-sm">
+                    <span className="font-medium text-gray-700">Visit date</span>
+                    <span className="font-semibold text-gray-900">{new Date(`${selectedHornbillDate}T12:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</span>
                   </div>
                 )}
 

@@ -33,6 +33,7 @@ router.post('/bookings/on-spot', protect, authorize('admin'), onSpotBookingContr
 // Scanner accounts can only be created and managed by full administrators.
 router.get('/scanner-staff', scannerStaffController.list);
 router.get('/scanner-staff/activity', scannerStaffController.activity);
+router.delete('/scanner-staff/activity', scannerStaffController.deleteActivity);
 router.post('/scanner-staff', scannerStaffController.create);
 router.patch('/scanner-staff/:id/active', scannerStaffController.setActive);
 router.patch('/scanner-staff/:id/password', scannerStaffController.resetPassword);
@@ -64,6 +65,8 @@ router.get('/nusc-home-matches/partner-season-passes/:orderId/recovery-preview',
 router.post('/nusc-home-matches/partner-season-passes/:orderId/recover-missing-tickets', nuscPartnerRecoveryController.recoverPartnerSeasonPassTickets);
 router.get('/nusc-home-matches/availability', nuscHomeMatchController.getCapacityControls);
 router.put('/nusc-home-matches/availability', nuscHomeMatchController.updateCapacityControl);
+router.get('/nusc-home-matches/sales-paused', nuscHomeMatchController.getSalesPaused);
+router.post('/nusc-home-matches/sales-paused', nuscHomeMatchController.setSalesPaused);
 router.get('/nusc-home-matches/paid-no-booking', nuscHomeMatchController.listPaidNoBookingOrders);
 router.post('/nusc-home-matches/orders/:id/paid-no-booking-case-status', nuscHomeMatchController.setPaidNoBookingCaseStatus);
 router.post('/nusc-home-matches/orders/:id/retry-fulfillment', nuscHomeMatchController.retryPaidOrder);
@@ -177,6 +180,7 @@ router.get('/bookings', adminBookingsController.listBookings);
 router.get('/bookings/options', adminBookingsController.getBookingOptions);
 router.get('/bookings/stats', adminBookingsController.getBookingStats);
 router.get('/bookings/export', adminBookingsController.exportBookings);
+router.post('/bookings/hornbill-date-correction', adminBookingsController.correctHornbillTicketDates);
 
 // Permanently remove only an Admin-confirmed unpaid booking and release its slot.
 router.delete('/bookings/:id', adminBookingsController.deleteBooking);
@@ -313,6 +317,7 @@ router.get('/bookings/:id', adminBookingsController.getBookingDetails);
 
 // Payments: list and resolve paid but not booked
 router.get('/payments/paid-no-booking', paymentTxController.getPaidNoBooking);
+router.get('/payments/event-failures', paymentTxController.getEventPaymentFailures);
 router.get('/payments/annie-failed-bookings', paymentTxController.getAnnieFailedBookings);
 router.post('/payments/resolve/:id', paymentTxController.resolveTransaction);
 

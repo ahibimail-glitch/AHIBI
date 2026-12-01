@@ -32,7 +32,8 @@ type PaginationInfo = {
 const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
 const PAGE_SIZE = PAGE_SIZE_OPTIONS[0];
 
-export default function FailedPayments() {
+export default function FailedPayments({ eventIds, title = "Paid but Not Booked" }: { eventIds?: string[]; title?: string } = {}) {
+  const isEventScoped = Boolean(eventIds?.length);
   const [items, setItems] = useState<TxItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
@@ -56,6 +57,7 @@ export default function FailedPayments() {
     setLoading(true);
     try {
       const params = new URLSearchParams({ page: String(pageToLoad), limit: String(pageSizeToLoad) });
+      if (eventIds?.length) params.set("eventIds", eventIds.join(","));
       const res = await fetch(`${apiUrl}/api/admin/payments/paid-no-booking?${params.toString()}`, {
         headers: {
           "Content-Type": "application/json",
@@ -83,14 +85,17 @@ export default function FailedPayments() {
     }
   };
 
+  const eventScope = eventIds?.join(",") || "";
+
   useEffect(() => {
+    if (eventIds && eventIds.length === 0) return;
     fetchItems(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [eventScope]);
 
   const rangeSummary = pagination.total === 0
     ? "0 records"
-    : `Showing ${(page - 1) * pagination.limit + 1}–${Math.min(page * pagination.limit, pagination.total)} of ${pagination.total} records`;
+    : `Showing ${(page - 1) * pagination.limit + 1}-${Math.min(page * pagination.limit, pagination.total)} of ${pagination.total} records`;
 
   const handleResolve = async (id: string) => {
     setResolvingId(id);
@@ -135,8 +140,12 @@ export default function FailedPayments() {
         <CardContent className="min-w-0 pt-6">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
-              <h2 className="text-xl font-semibold">Paid but Not Booked</h2>
-              <p className="text-sm text-gray-600" aria-live="polite">{rangeSummary}</p>
+              <h2 className="text-xl font-semibold">{title}</h2>
+              <p className="text-sm text-gray-600" aria-live="polite">
+                {isEventScoped
+                  ? "Captured-payment cases for this event. Verify with Razorpay and issue or restore tickets to the customer's account."
+                  : rangeSummary}
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
               <label htmlFor="failed-payments-page-size" className="text-sm text-gray-600">Rows per page</label>
@@ -195,7 +204,7 @@ export default function FailedPayments() {
                       <TableCell className="font-mono text-xs">{item.paymentId || "-"}</TableCell>
                       <TableCell className="font-mono text-xs">{item.orderId || "-"}</TableCell>
                       <TableCell>
-                        {item.amount != null ? `₹${item.amount}` : "-"}
+                        {item.amount != null ? `?${item.amount}` : "-"}
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col">
@@ -220,7 +229,9 @@ export default function FailedPayments() {
                       </TableCell>
                       <TableCell className="text-right">
                         <Button size="sm" onClick={() => handleResolve(item._id)} disabled={resolvingId === item._id}>
-                          {resolvingId === item._id ? "Confirming..." : "Confirm Booking"}
+                          {resolvingId === item._id
+                            ? (isEventScoped ? "Verifying & issuing..." : "Confirming...")
+                            : (isEventScoped ? "Verify payment & issue tickets" : "Confirm Booking")}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -264,5 +275,6 @@ export default function FailedPayments() {
     </div>
   );
 }
+
 
 
