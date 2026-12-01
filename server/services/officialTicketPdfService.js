@@ -240,8 +240,9 @@ function drawMemberTicketPdf(doc, booking, event, qrCodeDataUrl, { includedWith,
 
   drawTearLine(doc, x, y + 452, width, 11, 11);
 
-  const qrSectionY = y + 464;
-  const qrSize = 104;
+  // Give the entry code its own larger, padded area above the ticket footer.
+  const qrSectionY = y + 452;
+  const qrSize = 128;
   const qrFrameX = x + 22;
   const qrFrameY = qrSectionY + 7;
   doc.roundedRect(qrFrameX, qrFrameY, qrSize + 14, qrSize + 14, 9).fillColor('#ffffff', 1).fill();
