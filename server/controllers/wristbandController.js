@@ -77,6 +77,60 @@ exports.createBatch = async (req, res) => {
   }
 };
 
+exports.reassignBatch = async (req, res) => {
+  const { eventId, batchId } = req.params;
+  const assignedScannerStaff = String(req.body?.assignedScannerStaff || '').trim();
+  if (!mongoose.isValidObjectId(eventId) || !mongoose.isValidObjectId(batchId)) {
+    return res.status(400).json({ success: false, message: 'Valid event and stock range IDs are required.' });
+  }
+  if (assignedScannerStaff && !mongoose.isValidObjectId(assignedScannerStaff)) {
+    return res.status(400).json({ success: false, message: 'Select a valid staff member.' });
+  }
+
+  let session;
+  let updatedBatchId;
+  try {
+    session = await mongoose.startSession();
+    await session.withTransaction(async () => {
+      const batch = await WristbandBatch.findOne({ _id: batchId, event: eventId, active: true }).session(session);
+      if (!batch) throw Object.assign(new Error('Active stock range not found for this event.'), { status: 404 });
+      if (batch.nextNumber !== batch.startNumber) {
+        throw Object.assign(new Error('This range already has issued bands and cannot be reassigned.'), { status: 409 });
+      }
+      const existingAssignments = await WristbandAssignment.countDocuments({ event: eventId, batch: batch._id }).session(session);
+      if (existingAssignments > 0) {
+        throw Object.assign(new Error('This range already has band assignments and cannot be reassigned.'), { status: 409 });
+      }
+
+      if (assignedScannerStaff) {
+        const staff = await ScannerStaff.findOne({ _id: assignedScannerStaff, isActive: true }).session(session);
+        const assignment = staff?.eventAssignments?.find((item) => String(item.event) === String(eventId));
+        if (!staff || !assignment?.canIssueWristbands) {
+          throw Object.assign(new Error('The selected staff member must be active and allowed to issue wristbands for this event.'), { status: 409 });
+        }
+      }
+
+      const updated = await WristbandBatch.findOneAndUpdate(
+        { _id: batch._id, event: eventId, active: true, nextNumber: batch.startNumber },
+        { $set: { assignedScannerStaff: assignedScannerStaff || null } },
+        { new: true, session }
+      );
+      if (!updated) throw Object.assign(new Error('The range changed while being reassigned. Refresh and try again.'), { status: 409 });
+      updatedBatchId = updated._id;
+    });
+    const data = await WristbandBatch.findById(updatedBatchId)
+      .populate({ path: 'assignedScannerStaff', select: 'username' })
+      .lean();
+    return res.json({ success: true, data });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+    console.error('Unable to reassign unused wristband stock:', error);
+    return res.status(500).json({ success: false, message: 'Unable to reassign this stock range.' });
+  } finally {
+    if (session) await session.endSession();
+  }
+};
+
 exports.getReport = async (req, res) => {
   const { eventId } = req.params;
   if (!mongoose.isValidObjectId(eventId)) return res.status(400).json({ success: false, message: 'Valid event ID is required.' });

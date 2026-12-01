@@ -38,6 +38,7 @@ router.post('/scanner-staff', scannerStaffController.create);
 router.patch('/scanner-staff/:id/active', scannerStaffController.setActive);
 router.patch('/scanner-staff/:id/password', scannerStaffController.resetPassword);
 router.put('/scanner-staff/:id/assignments', scannerStaffController.setAssignments);
+router.patch('/wristbands/:eventId/batches/:batchId/assignee', wristbandController.reassignBatch);
 router.get('/wristbands/:eventId', wristbandController.listBatches);
 router.post('/wristbands/:eventId/batches', wristbandController.createBatch);
 router.get('/wristbands/:eventId/report', wristbandController.getReport);
