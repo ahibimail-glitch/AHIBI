@@ -4,6 +4,7 @@ const Event = require('../models/Event');
 const WristbandBatch = require('../models/WristbandBatch');
 const WristbandAssignment = require('../models/WristbandAssignment');
 const ScannerStaff = require('../models/ScannerStaff');
+const { rangesOverlap } = require('../utils/wristbandRanges');
 
 exports.listBatches = async (req, res) => {
   const { eventId } = req.params;
@@ -56,10 +57,7 @@ exports.createBatch = async (req, res) => {
         const normalizedColor = color.trim().toUpperCase();
         const normalizedPrefix = prefix.trim();
         const existingBatches = await WristbandBatch.find({ event: event._id }).select('color prefix startNumber endNumber').session(session).lean();
-        const overlapping = existingBatches.some((item) =>
-          String(item.color).trim().toUpperCase() === normalizedColor && String(item.prefix || '').trim() === normalizedPrefix &&
-          start <= Number(item.endNumber) && end >= Number(item.startNumber)
-        );
+        const overlapping = rangesOverlap(existingBatches, { color: normalizedColor, prefix: normalizedPrefix, start, end });
         if (overlapping) throw Object.assign(new Error('This color and prefix already has an overlapping serial range for the event.'), { status: 409 });
         [batch] = await WristbandBatch.create([{
           event: event._id, ticketTypeId: ticketType._id, ticketTypeName: ticketType.name,

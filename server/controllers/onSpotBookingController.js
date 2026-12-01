@@ -4,6 +4,7 @@ const Event = require('../models/Event');
 const nuscInventory = require('../services/nuscHomeMatchInventoryService');
 const WristbandAssignment = require('../models/WristbandAssignment');
 const { WristbandError, issueWristbands } = require('../services/wristbandService');
+const { validateOnSpotCustomerDetails } = require('../utils/onSpotCustomerDetails');
 
 const PAYMENT_METHODS = new Set(['Cash', 'UPI', 'Card']);
 
@@ -198,15 +199,9 @@ exports.createBooking = async (req, res) => {
   if (seasonPassType && !nuscInventory.SEASON_PASS_OPTIONS[seasonPassType]) {
     return res.status(400).json({ message: 'Select a valid NUSC season pass type.', code: 'INVALID_SEASON_PASS' });
   }
-  if (!customerName || customerName.length > 100) {
-    return res.status(400).json({ message: 'Enter a customer name of up to 100 characters.', code: 'INVALID_CUSTOMER_NAME' });
-  }
-  const phoneDigits = customerPhone.replace(/\D/g, '');
-  if (customerPhone.length > 25 || phoneDigits.length < 7 || phoneDigits.length > 15) {
-    return res.status(400).json({ message: 'Enter a valid customer phone number.', code: 'INVALID_CUSTOMER_PHONE' });
-  }
-  if (customerEmail && (customerEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail))) {
-    return res.status(400).json({ message: 'Enter a valid customer email address.', code: 'INVALID_CUSTOMER_EMAIL' });
+  const customerDetailsError = validateOnSpotCustomerDetails({ customerName, customerPhone, customerEmail });
+  if (customerDetailsError) {
+    return res.status(400).json({ message: customerDetailsError.message, code: customerDetailsError.code });
   }
   if (!PAYMENT_METHODS.has(modeOfPayment)) {
     return res.status(400).json({ message: 'Select Cash, UPI, or Card as the payment method.', code: 'INVALID_PAYMENT_METHOD' });
