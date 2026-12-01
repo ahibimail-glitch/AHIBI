@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 type EventItem = { _id: string; title: string; wristbandTrackingEnabled?: boolean; ticketTypes: Array<{ _id: string; name: string }> };
-type Batch = { _id: string; ticketTypeName: string; color: string; prefix: string; startNumber: number; endNumber: number; nextNumber: number; active: boolean; assignedScannerStaff?: { username: string } | null };
+type Batch = { _id: string; ticketTypeName: string; color: string; prefix: string; startNumber: number; endNumber: number; nextNumber: number; active: boolean; assignedScannerStaff?: { _id: string; username: string } | null };
 type ScannerAccount = { id: string; username: string; isActive: boolean; eventAssignments: null | Array<{ event: string; canIssueWristbands: boolean }> };
 type Report = { ticketsSold: number; ticketsAwaitingBand: number; totalStock: number; bandsIssued: number; bandsRemaining: number; salesByChannel: Record<string, { bookings: number; tickets: number; bandsIssued: number }>; bandsByColorAndType: Array<{ _id: { channel: string; color: string; ticketType: string }; issued: number }> };
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
@@ -33,6 +33,7 @@ export default function WristbandManagement() {
   const [report, setReport] = useState<Report | null>(null);
   const [ticketTypeId, setTicketTypeId] = useState('');
   const [assignedStaffId, setAssignedStaffId] = useState('');
+  const [reassignmentStaffByBatch, setReassignmentStaffByBatch] = useState<Record<string, string>>({});
   const [color, setColor] = useState('');
   const [prefix, setPrefix] = useState('');
   const [startNumber, setStartNumber] = useState('1');
@@ -87,6 +88,29 @@ export default function WristbandManagement() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to add wristbands.'); }
     finally { setBusy(false); }
   };
+  const reassignBatch = async (batch: Batch) => {
+    const nextStaffId = reassignmentStaffByBatch[batch._id] ?? batch.assignedScannerStaff?._id ?? '';
+    if (!batch.active || batch.nextNumber !== batch.startNumber) {
+      setError('Only active ranges with no issued wristbands can be reassigned.');
+      return;
+    }
+    if (nextStaffId === (batch.assignedScannerStaff?._id || '')) {
+      setError('Choose a different employee or Shared event stock.');
+      return;
+    }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(`${apiUrl}/api/admin/wristbands/${eventId}/batches/${batch._id}/assignee`, {
+        method: 'PATCH', headers: headers(),
+        body: JSON.stringify({ assignedScannerStaff: nextStaffId || null }),
+      });
+      await readApiResponse(response, 'Unable to reassign this stock range.');
+      const staffName = staffForEvent.find((account) => account.id === nextStaffId)?.username || 'Shared event stock';
+      setNotice(`Range ${batch.prefix}${batch.startNumber}-${batch.prefix}${batch.endNumber} assigned to ${staffName}.`);
+      await loadEvent(eventId);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Unable to reassign this stock range.'); }
+    finally { setBusy(false); }
+  };
   const selectedEvent = events.find((event) => event._id === eventId);
   const staffForEvent = scannerAccounts.filter((account) => account.isActive && account.eventAssignments?.some((assignment) => assignment.event === eventId && assignment.canIssueWristbands));
   const normTitle = (title: string) => String(title || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -110,7 +134,32 @@ export default function WristbandManagement() {
         <div className="rounded-xl border bg-white p-5"><h2 className="font-semibold text-slate-900">Sales channel totals</h2><div className="mt-4 grid grid-cols-2 gap-3">{(['online', 'on-spot'] as const).map((channel) => <div key={channel} className="rounded-lg bg-slate-50 p-4"><h3 className="font-semibold capitalize">{channel === 'on-spot' ? 'Box office' : 'Online'}</h3><p className="mt-2 text-sm text-slate-600">{report?.salesByChannel?.[channel]?.bookings || 0} bookings - {report?.salesByChannel?.[channel]?.tickets || 0} tickets</p><p className="mt-1 text-sm text-slate-600">{report?.salesByChannel?.[channel]?.bandsIssued || 0} bands issued</p></div>)}</div></div>
       </div>
       <div className="overflow-hidden rounded-xl border bg-white"><h2 className="border-b px-5 py-4 font-semibold">Bands issued by color, ticket type and sales channel</h2>{!report?.bandsByColorAndType?.length ? <p className="p-5 text-sm text-slate-500">No bands have been issued yet.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-slate-600"><tr>{['Color', 'Ticket type', 'Sales channel', 'Bands issued'].map((item) => <th key={item} className="px-5 py-3 font-medium">{item}</th>)}</tr></thead><tbody className="divide-y">{report.bandsByColorAndType.map((row) => <tr key={`${row._id.channel}-${row._id.color}-${row._id.ticketType}`}><td className="px-5 py-3">{row._id.color}</td><td className="px-5 py-3">{row._id.ticketType}</td><td className="px-5 py-3">{row._id.channel === 'on-spot' ? 'Box office' : 'Online'}</td><td className="px-5 py-3 font-semibold">{row.issued}</td></tr>)}</tbody></table></div>}</div>
-      <div className="overflow-hidden rounded-xl border bg-white"><h2 className="border-b px-5 py-4 font-semibold">Assigned ranges — issued &amp; remaining per employee</h2>{batches.length === 0 ? <p className="p-5 text-sm text-slate-500">No stock ranges added yet.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-slate-600"><tr>{['Ticket type', 'Color', 'Range', 'Assigned to', 'Issued', 'Remaining', 'Next serial', 'Status'].map((item) => <th key={item} className="px-5 py-3 font-medium">{item}</th>)}</tr></thead><tbody className="divide-y">{batches.map((batch) => { const issued = Math.max(0, batch.nextNumber - batch.startNumber); const remaining = Math.max(0, batch.endNumber - batch.nextNumber + 1); return <tr key={batch._id}><td className="px-5 py-3">{batch.ticketTypeName}</td><td className="px-5 py-3">{batch.color}</td><td className="px-5 py-3">{batch.prefix}{batch.startNumber}-{batch.prefix}{batch.endNumber}</td><td className="px-5 py-3">{batch.assignedScannerStaff?.username || 'Shared stock'}</td><td className="px-5 py-3 font-semibold">{issued}</td><td className="px-5 py-3 font-semibold">{remaining}</td><td className="px-5 py-3">{batch.nextNumber <= batch.endNumber ? `${batch.prefix}${batch.nextNumber}` : 'Exhausted'}</td><td className="px-5 py-3">{batch.active ? 'Active' : 'Closed'}</td></tr>; })}</tbody></table></div>}</div>
+      <div className="overflow-hidden rounded-xl border bg-white"><h2 className="border-b px-5 py-4 font-semibold">Assigned ranges — issued &amp; remaining per employee</h2>{batches.length === 0 ? <p className="p-5 text-sm text-slate-500">No stock ranges added yet.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-slate-600"><tr>{['Ticket type', 'Color', 'Range', 'Assigned to', 'Issued', 'Remaining', 'Next serial', 'Status', 'Reassign unused range'].map((item) => <th key={item} className="px-5 py-3 font-medium">{item}</th>)}</tr></thead><tbody className="divide-y">{batches.map((batch) => {
+            const issued = Math.max(0, batch.nextNumber - batch.startNumber);
+            const remaining = Math.max(0, batch.endNumber - batch.nextNumber + 1);
+            const currentAssignee = batch.assignedScannerStaff?._id || '';
+            const nextAssignee = reassignmentStaffByBatch[batch._id] ?? currentAssignee;
+            const canReassign = batch.active && issued === 0 && batch.nextNumber === batch.startNumber;
+            return <tr key={batch._id}>
+              <td className="px-5 py-3">{batch.ticketTypeName}</td>
+              <td className="px-5 py-3">{batch.color}</td>
+              <td className="px-5 py-3">{batch.prefix}{batch.startNumber}-{batch.prefix}{batch.endNumber}</td>
+              <td className="px-5 py-3">{batch.assignedScannerStaff?.username || 'Shared stock'}</td>
+              <td className="px-5 py-3 font-semibold">{issued}</td>
+              <td className="px-5 py-3 font-semibold">{remaining}</td>
+              <td className="px-5 py-3">{batch.nextNumber <= batch.endNumber ? `${batch.prefix}${batch.nextNumber}` : 'Exhausted'}</td>
+              <td className="px-5 py-3">{batch.active ? 'Active' : 'Closed'}</td>
+              <td className="min-w-64 px-5 py-3">
+                {canReassign ? <div className="flex items-center gap-2">
+                  <select aria-label={`Reassign range ${batch.prefix}${batch.startNumber}-${batch.prefix}${batch.endNumber}`} value={nextAssignee} onChange={(e) => setReassignmentStaffByBatch((previous) => ({ ...previous, [batch._id]: e.target.value }))} disabled={busy} className="min-w-36 rounded-lg border px-2 py-2">
+                    <option value="">Shared event stock</option>
+                    {staffForEvent.map((account) => <option key={account.id} value={account.id}>{account.username}</option>)}
+                  </select>
+                  <button type="button" onClick={() => void reassignBatch(batch)} disabled={busy || nextAssignee === currentAssignee} className="rounded-lg bg-slate-950 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Assign</button>
+                </div> : <span className="text-xs text-slate-500">Locked after first wristband is issued</span>}
+              </td>
+            </tr>;
+          })}</tbody></table></div>}</div>
     </>}
   </section>;
 }
