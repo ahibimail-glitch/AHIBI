@@ -366,7 +366,13 @@ async function getBookingStats(req, res) {
   try {
     const filters = await buildBookingFilters(req.query);
     const searchStages = hasJoinedSearch(filters) ? [...bookingLookups(), ...searchMatches(filters)] : [];
-    const [result = { totals: [], statuses: [], sources: [] }] = await Booking.aggregate([
+    const successfulSale = {
+      $and: [
+        { $in: ['$status', ['confirmed', 'checked-in']] },
+        { $eq: ['$paymentStatus', 'completed'] },
+      ],
+    };
+    const [result = { totals: [], statuses: [], sources: [], festivalDays: [] }] = await Booking.aggregate([
       { $match: filters.match },
       ...searchStages,
       {
@@ -380,6 +386,57 @@ async function getBookingStats(req, res) {
           }],
           statuses: [{ $group: { _id: { $ifNull: ['$status', 'unknown'] }, count: { $sum: 1 } } }],
           sources: [{ $group: { _id: { $ifNull: ['$bookingSource', 'online'] }, count: { $sum: 1 } } }],
+          festivalDays: [
+            { $match: { selectedDate: { $type: 'date' } } },
+            {
+              $group: {
+                _id: {
+                  $dateToString: {
+                    format: '%Y-%m-%d',
+                    date: '$selectedDate',
+                    timezone: 'Asia/Kolkata',
+                  },
+                },
+                onlineBookings: {
+                  $sum: {
+                    $cond: [{
+                      $and: [
+                        successfulSale,
+                        { $ne: [{ $ifNull: ['$bookingSource', 'online'] }, 'on-spot'] },
+                        { $ne: [{ $ifNull: ['$paymentId', ''] }, ''] },
+                      ],
+                    }, 1, 0],
+                  },
+                },
+                onlineTickets: {
+                  $sum: {
+                    $cond: [{
+                      $and: [
+                        successfulSale,
+                        { $ne: [{ $ifNull: ['$bookingSource', 'online'] }, 'on-spot'] },
+                        { $ne: [{ $ifNull: ['$paymentId', ''] }, ''] },
+                      ],
+                    }, { $ifNull: ['$quantity', 0] }, 0],
+                  },
+                },
+                boxOfficeBookings: {
+                  $sum: {
+                    $cond: [{
+                      $and: [successfulSale, { $eq: ['$bookingSource', 'on-spot'] }],
+                    }, 1, 0],
+                  },
+                },
+                boxOfficeTickets: {
+                  $sum: {
+                    $cond: [{
+                      $and: [successfulSale, { $eq: ['$bookingSource', 'on-spot'] }],
+                    }, { $ifNull: ['$quantity', 0] }, 0],
+                  },
+                },
+              },
+            },
+            { $sort: { _id: 1 } },
+          ],
         },
       },
     ]).allowDiskUse(true).exec();
@@ -389,6 +446,7 @@ async function getBookingStats(req, res) {
       totalTickets: result.totals[0]?.totalTickets || 0,
       statusCounts: Object.fromEntries(result.statuses.map(({ _id, count }) => [_id, count])),
       sourceCounts: Object.fromEntries(result.sources.map(({ _id, count }) => [_id, count])),
+      festivalDays: result.festivalDays.map(({ _id, ...counts }) => ({ date: _id, ...counts })),
     });
   } catch (error) {
     console.error('Error loading admin booking stats:', error);
