@@ -2,6 +2,8 @@ const mongoose = require('mongoose');
 
 const WristbandBatchSchema = new mongoose.Schema({
   event: { type: mongoose.Schema.Types.ObjectId, ref: 'Event', required: true, index: true },
+  // Missing on legacy batches; those remain assigned to the event's first festival day.
+  festivalDay: { type: String, trim: true, match: /^\d{4}-\d{2}-\d{2}$/ },
   ticketTypeId: { type: mongoose.Schema.Types.ObjectId, required: true },
   ticketTypeName: { type: String, required: true, trim: true },
   color: { type: String, required: true, trim: true, maxlength: 40 },
