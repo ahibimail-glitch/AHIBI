@@ -2,7 +2,6 @@ export const NUSC_HOME_MATCHES = [
   { date: "2026-11-14", label: "14 November 2026", day: "Saturday", time: "6:30 PM", opponent: "Gokulam Kerala FC" },
   { date: "2026-11-30", label: "30 November 2026", day: "Monday", time: "6:30 PM", opponent: "Dempo SC" },
   { date: "2026-12-15", label: "15 December 2026", day: "Tuesday", time: "6:30 PM", opponent: "Sreenidi Deccan FC" },
-  { date: "2026-12-19", label: "19 December 2026", day: "Saturday", time: "6:30 PM", opponent: "Mohammedan SC" },
   { date: "2027-01-04", label: "4 January 2027", day: "Monday", time: "6:30 PM", opponent: "Rajasthan United FC" },
   { date: "2027-01-09", label: "9 January 2027", day: "Saturday", time: "6:30 PM", opponent: "FC Bengaluru United" },
   { date: "2027-01-16", label: "16 January 2027", day: "Saturday", time: "6:30 PM", opponent: "Shillong Lajong FC" },
