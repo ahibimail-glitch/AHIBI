@@ -170,6 +170,8 @@ const getLowestPrice = (ticketTypes: { price: number }[] = []): string => {
 const RSVP_WORKSHOP_EVENT_ID = "6ac644e31e7f6f9476b839c0";
 const HORNBILL_SHOWCASE_EVENT_ID = "6ab402a990e6bc7f24d420a2";
 const NUSC_HOME_MATCH_SERIES_ID = "nusc-home-match-series";
+const CANCELLED_NUSC_MATCH_ID = "6adcf344a2766b8803f4efe2";
+const CANCELLED_NUSC_MATCH_SLUG = "nusc-home-match-20261219";
 
 const NUSC_HOME_MATCH_SERIES: Event = {
   _id: NUSC_HOME_MATCH_SERIES_ID,
@@ -414,7 +416,9 @@ function LegacyHomePage() {
               const eventEndDate = new Date(event.endDate || event.startDate)
               const isUpcoming = eventEndDate >= currentDate
               const isNotExcluded = event._id !== "68dac96e8d5dd14f277d5b1a"
-              return isUpcoming && isNotExcluded
+              const isNotCancelled = String(event._id) !== CANCELLED_NUSC_MATCH_ID &&
+                String(event.slug || "").toLowerCase() !== CANCELLED_NUSC_MATCH_SLUG
+              return isUpcoming && isNotExcluded && isNotCancelled
             })
             .sort(
               (a, b) =>
@@ -563,7 +567,9 @@ function LegacyHomePage() {
             const eventEndDate = new Date(event.endDate || event.startDate)
             const isUpcoming = eventEndDate >= currentDate
             const isNotExcluded = event._id !== "68dac96e8d5dd14f277d5b1a"
-            return isUpcoming && isNotExcluded
+            const isNotCancelled = String(event._id) !== CANCELLED_NUSC_MATCH_ID &&
+              String(event.slug || "").toLowerCase() !== CANCELLED_NUSC_MATCH_SLUG
+            return isUpcoming && isNotExcluded && isNotCancelled
           })
           .sort(
             (a, b) =>

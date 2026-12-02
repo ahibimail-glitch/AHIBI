@@ -70,6 +70,8 @@ const getLowestPrice = (ticketTypes: { price: number }[] = []): string => {
 
 const RSVP_WORKSHOP_EVENT_ID = "6ac644e31e7f6f9476b839c0";
 const HORNBILL_SHOWCASE_EVENT_ID = "6ab402a990e6bc7f24d420a2";
+const CANCELLED_NUSC_MATCH_ID = "6adcf344a2766b8803f4efe2";
+const CANCELLED_NUSC_MATCH_SLUG = "nusc-home-match-20261219";
 
 const EUPHORIA_FESTIVAL_ID = "euphoria-festival-2026";
 const EUPHORIA_FESTIVAL: Event = {
@@ -255,7 +257,10 @@ export default function EventsPage() {
         const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/events?limit=1000&includePast=true`);
         if (!res.ok) throw new Error("Failed to fetch events");
         const data: EventsResponse = await res.json();
-        setEvents([...(data.data.events || []), EUPHORIA_FESTIVAL, HELI_TAXI_2026]);
+        setEvents([...(data.data.events || []).filter((event) =>
+          String(event._id) !== CANCELLED_NUSC_MATCH_ID &&
+          String((event as any).slug || "").toLowerCase() !== CANCELLED_NUSC_MATCH_SLUG
+        ), EUPHORIA_FESTIVAL, HELI_TAXI_2026]);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Failed to load events");
       } finally {
@@ -335,6 +340,8 @@ export default function EventsPage() {
   };
 
   const filtered = events.filter((e) =>
+    String(e._id) !== CANCELLED_NUSC_MATCH_ID &&
+    String((e as any).slug || "").toLowerCase() !== CANCELLED_NUSC_MATCH_SLUG &&
     (e.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (e.description ?? "").toLowerCase().includes(searchQuery.toLowerCase())) &&
     cityMatches(e.location?.city, selectedCity) &&
