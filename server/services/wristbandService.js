@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const WristbandBatch = require('../models/WristbandBatch');
 const WristbandAssignment = require('../models/WristbandAssignment');
+const { festivalDates, dateKey } = require('./hornbillFestivalAccess');
 
 class WristbandError extends Error {
   constructor(message, code, status = 409) {
@@ -19,6 +20,11 @@ function serialCode(batch, number) {
 async function issueWristbands({ booking, event, staffId, adminId, canIssueWristbands = false, session }) {
   if (!event?.wristbandTrackingEnabled) return [];
 
+  const eventFestivalDays = festivalDates(event);
+  const bookingFestivalDay = dateKey(booking.selectedDate);
+  if (eventFestivalDays.length && !eventFestivalDays.includes(bookingFestivalDay)) {
+    throw new WristbandError('Select a valid Hornbill festival day before issuing wristbands.', 'WRISTBAND_FESTIVAL_DAY_REQUIRED', 400);
+  }
   const quantity = Math.max(1, Number(booking.quantity) || 1);
   const existing = await WristbandAssignment.find({
     event: event._id,
@@ -41,6 +47,7 @@ async function issueWristbands({ booking, event, staffId, adminId, canIssueWrist
       event: event._id,
       ticketTypeId,
       active: true,
+      ...(eventFestivalDays.length ? { $or: [ { festivalDay: bookingFestivalDay }, ...(bookingFestivalDay === eventFestivalDays[0] ? [{ festivalDay: { $exists: false } }, { festivalDay: null }, { festivalDay: '' }] : []) ] } : {}),
       $expr: { $lte: ['$nextNumber', '$endNumber'] },
     };
     const allocationOptions = { new: false, sort: { createdAt: 1, _id: 1 }, session };
@@ -56,10 +63,10 @@ async function issueWristbands({ booking, event, staffId, adminId, canIssueWrist
       batch = await WristbandBatch.findOneAndUpdate({
         ...availableFilter,
         ...(staffId && mongoose.isValidObjectId(staffId) ? {
-          $or: [
+          $and: [{ $or: [
             { assignedScannerStaff: { $exists: false } },
             { assignedScannerStaff: null },
-          ],
+          ] }],
         } : {}),
       }, { $inc: { nextNumber: 1 } }, allocationOptions);
     }
@@ -70,6 +77,7 @@ async function issueWristbands({ booking, event, staffId, adminId, canIssueWrist
     const serialNumber = Number(batch.nextNumber);
     const assignment = new WristbandAssignment({
       event: event._id,
+      ...(eventFestivalDays.length ? { festivalDay: bookingFestivalDay } : {}),
       booking: booking._id,
       ticketUnitIndex,
       batch: batch._id,
