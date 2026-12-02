@@ -51,6 +51,13 @@ interface BookingPage {
 interface BookingStats {
   totalBookings: number;
   totalTickets: number;
+  festivalDays?: Array<{
+    date: string;
+    onlineBookings: number;
+    onlineTickets: number;
+    boxOfficeBookings: number;
+    boxOfficeTickets: number;
+  }>;
 }
 
 interface TicketFilters {
@@ -178,6 +185,12 @@ function EventTicketBookingsContent({ title, eventIds, hornbillDateCorrection }:
     enabled: isBrowser,
     staleTime: 30 * 1000,
   });
+  const festivalDayStatsQuery = useQuery({
+    queryKey: ["admin-hornbill-daywise-booking-stats", eventScope],
+    queryFn: () => adminJson<BookingStats>(`/api/admin/bookings/stats?eventIds=${encodeURIComponent(eventScope)}`),
+    enabled: isBrowser && Boolean(hornbillDateCorrection && eventScope),
+    staleTime: 30 * 1000,
+  });
 
   const cancelMutation = useMutation({
     mutationFn: (bookingId: string) => adminJson<{ message: string }>(`/api/admin/bookings/${bookingId}`, { method: "DELETE" }),
@@ -225,6 +238,29 @@ function EventTicketBookingsContent({ title, eventIds, hornbillDateCorrection }:
   const totalPages = Math.max(1, bookingsQuery.data?.pagination.totalPages || 0);
   const firstRow = total ? (page - 1) * pageSize + 1 : 0;
   const lastRow = Math.min((page - 1) * pageSize + bookings.length, total);
+  const festivalDateRows = hornbillDateCorrection
+    ? Array.from({ length: hornbillDateCorrection === "music" ? 9 : 10 }, (_, index) => {
+        const day = index + (hornbillDateCorrection === "music" ? 2 : 1);
+        const date = `2026-12-${String(day).padStart(2, "0")}`;
+        const counts = festivalDayStatsQuery.data?.festivalDays?.find((row) => row.date === date);
+        return {
+          date,
+          onlineBookings: counts?.onlineBookings || 0,
+          onlineTickets: counts?.onlineTickets || 0,
+          boxOfficeBookings: counts?.boxOfficeBookings || 0,
+          boxOfficeTickets: counts?.boxOfficeTickets || 0,
+        };
+      })
+    : [];
+  const festivalDayTotals = festivalDateRows.reduce(
+    (totals, row) => ({
+      onlineBookings: totals.onlineBookings + row.onlineBookings,
+      onlineTickets: totals.onlineTickets + row.onlineTickets,
+      boxOfficeBookings: totals.boxOfficeBookings + row.boxOfficeBookings,
+      boxOfficeTickets: totals.boxOfficeTickets + row.boxOfficeTickets,
+    }),
+    { onlineBookings: 0, onlineTickets: 0, boxOfficeBookings: 0, boxOfficeTickets: 0 },
+  );
 
   const clearAllFilters = () => {
     setSearch("");
@@ -312,6 +348,51 @@ function EventTicketBookingsContent({ title, eventIds, hornbillDateCorrection }:
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
+            {hornbillDateCorrection && (
+              <section className="rounded-lg border bg-white p-4" aria-label="Hornbill bookings by festival day">
+                <div className="mb-3">
+                  <h3 className="font-semibold text-slate-900">Bookings by festival day</h3>
+                  <p className="text-xs text-slate-600">Counts include confirmed or checked-in bookings with completed payment. This tab is scoped to {hornbillDateCorrection === "music" ? "Hornbill Music Festival" : "Hornbill Festival"} only.</p>
+                </div>
+                {festivalDayStatsQuery.isLoading ? (
+                  <p className="py-4 text-sm text-slate-500">Loading daily booking totals…</p>
+                ) : festivalDayStatsQuery.isError ? (
+                  <p role="alert" className="py-4 text-sm text-red-600">Could not load daily booking totals: {festivalDayStatsQuery.error.message}</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Festival date</TableHead>
+                          <TableHead className="text-right">Online bookings</TableHead>
+                          <TableHead className="text-right">Online tickets</TableHead>
+                          <TableHead className="text-right">Box-office bookings</TableHead>
+                          <TableHead className="text-right">Box-office tickets</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {festivalDateRows.map((row) => (
+                          <TableRow key={row.date}>
+                            <TableCell>{format(new Date(`${row.date}T12:00:00`), "EEE, d MMM")}</TableCell>
+                            <TableCell className="text-right font-medium">{row.onlineBookings.toLocaleString()}</TableCell>
+                            <TableCell className="text-right">{row.onlineTickets.toLocaleString()}</TableCell>
+                            <TableCell className="text-right">{row.boxOfficeBookings.toLocaleString()}</TableCell>
+                            <TableCell className="text-right">{row.boxOfficeTickets.toLocaleString()}</TableCell>
+                          </TableRow>
+                        ))}
+                        <TableRow className="bg-slate-50 font-semibold">
+                          <TableCell>Total</TableCell>
+                          <TableCell className="text-right">{festivalDayTotals.onlineBookings.toLocaleString()}</TableCell>
+                          <TableCell className="text-right">{festivalDayTotals.onlineTickets.toLocaleString()}</TableCell>
+                          <TableCell className="text-right">{festivalDayTotals.boxOfficeBookings.toLocaleString()}</TableCell>
+                          <TableCell className="text-right">{festivalDayTotals.boxOfficeTickets.toLocaleString()}</TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </section>
+            )}
             {hornbillDateCorrection && (
               <div className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-end sm:justify-between">
                 <div className="space-y-1">
