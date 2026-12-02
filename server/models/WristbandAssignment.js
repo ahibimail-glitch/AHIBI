@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const WristbandAssignmentSchema = new mongoose.Schema({
   event: { type: mongoose.Schema.Types.ObjectId, ref: 'Event', required: true },
+  festivalDay: { type: String, trim: true, match: /^\d{4}-\d{2}-\d{2}$/ },
   booking: { type: mongoose.Schema.Types.ObjectId, ref: 'Booking', required: true },
   // One QR may represent more than one attendee for some legacy/on-spot
   // bookings. Each attendee unit receives a separately tracked band.
