@@ -50,7 +50,7 @@ const packages: Package[] = [
         id: 'hornbill-slot1',
         name: 'Hornbill Joyride',
         subName: 'Slot 1: Morning',
-        price: 3840,
+        price: 4000,
         originalPrice: 4800,
         priceDetails: 'per seat',
         duration: '6-7 mins',
@@ -90,7 +90,7 @@ const packages: Package[] = [
         id: 'dzukou-slot1',
         name: 'Dzükōu Valley',
         subName: 'Slot 1: Morning',
-        price: 7999,
+        price: 7500,
         originalPrice: 9999,
         priceDetails: 'per seat',
         duration: '15-17 mins',
@@ -301,7 +301,7 @@ const HelicopterBookingPage = () => {
                                                         ₹{pkg.originalPrice.toLocaleString()}
                                                     </span>
                                                     <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-5 bg-red-100 text-red-700 hover:bg-red-100 border-red-200">
-                                                        20% OFF
+                                                        {Math.round((1 - pkg.price / pkg.originalPrice) * 100)}% OFF
                                                     </Badge>
                                                 </div>
                                             ) : (

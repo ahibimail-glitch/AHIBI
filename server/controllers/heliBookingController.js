@@ -22,6 +22,25 @@ const isEmail = (v) => typeof v === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.tes
 async function ensureConfig() {
   let c = await HeliConfig.findOne({ key: KEY });
   if (!c) c = await HeliConfig.create({ key: KEY });
+
+  // Apply the approved Hornbill 2026 discounted joyride prices once to existing config.
+  // Keep the original rates so buyers can see the discount and future admin edits remain possible.
+  if ((c.pricingVersion || 0) < 2) {
+    const approvedPrices = {
+      'kohima-sky': { pricePerSeat: 4000, originalPricePerSeat: 4800 },
+      'dzukou-sky': { pricePerSeat: 7500, originalPricePerSeat: 9999 },
+    };
+    for (const product of c.products || []) {
+      const approved = approvedPrices[product.id];
+      if (approved) {
+        product.pricePerSeat = approved.pricePerSeat;
+        product.originalPricePerSeat = approved.originalPricePerSeat;
+      }
+    }
+    c.pricingVersion = 2;
+    c.markModified('products');
+    await c.save();
+  }
   return c;
 }
 const findProduct = (config, id) => (config.products || []).find((p) => p.id === id && p.active !== false);
@@ -141,7 +160,7 @@ exports.getPublicConfig = async (req, res) => {
       bookingOpen: c.bookingOpen,
       products: (c.products || []).filter((p) => p.active !== false).map((p) => ({
         id: p.id, name: p.name, sector: p.sector, type: p.type, description: p.description,
-        pricePerSeat: p.pricePerSeat, seatsPerFlight: p.seatsPerFlight,
+        pricePerSeat: p.pricePerSeat, originalPricePerSeat: p.originalPricePerSeat, seatsPerFlight: p.seatsPerFlight,
         slots: p.slots.map((s) => ({ id: s.id, label: s.label, capacity: s.capacity })),
       })),
     } });
