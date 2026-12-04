@@ -97,6 +97,14 @@ const HORNBILL_MERCH_HERO = {
   alt: "Hornbill Festival official merchandise 2026 — shop now",
 };
 
+const EUPHORIA_FEATURE_HERO = {
+  url: "/euphoria/euphoria-mobile.jpeg",
+  width: 1600,
+  height: 900,
+  href: "/euphoria-festival-2026",
+  alt: "Euphoria Festival 2026 — 11 to 13 December at Avora Resort, Chümoukedima",
+};
+
 const HELI_TAXI_2026_ID = "heli-taxi-2026";
 const HELI_TAXI_2026: Event = {
   _id: HELI_TAXI_2026_ID,
@@ -299,14 +307,15 @@ export default function EventsPage() {
           );
           if (!imgs.length) imgs = data.data;
           setHeroImages([
+            EUPHORIA_FEATURE_HERO,
             ...imgs.map((i: any) => ({ url: i.url })),
             HORNBILL_MERCH_HERO,
           ]);
         } else {
-          setHeroImages([{ url: "/images/carausel1.jpg" }, HORNBILL_MERCH_HERO]);
+          setHeroImages([EUPHORIA_FEATURE_HERO, { url: "/images/carausel1.jpg" }, HORNBILL_MERCH_HERO]);
         }
       } catch {
-        setHeroImages([{ url: "/images/carausel1.jpg" }, HORNBILL_MERCH_HERO]);
+        setHeroImages([EUPHORIA_FEATURE_HERO, { url: "/images/carausel1.jpg" }, HORNBILL_MERCH_HERO]);
       } finally {
         setLoadingHero(false);
       }
