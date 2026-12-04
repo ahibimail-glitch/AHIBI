@@ -10,6 +10,23 @@ import "./events-preview.css"
 
 const FALLBACK_EVENT_IMAGE = "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200&q=85"
 
+const EUPHORIA_EVENT_SLUG = "euphoria-festival-2026"
+const EUPHORIA_FEATURED_EVENT: Event = {
+  _id: EUPHORIA_EVENT_SLUG,
+  title: "Euphoria Festival 2026",
+  description: "The first-ever festival in Nagaland — music, culture, sports & lifestyle. 11–13 December, Avora Resort, Chümoukedima.",
+  banner: "/euphoria/euphoria-poster.jpg",
+  category: "Music",
+  startDate: "2026-12-11T10:00:00+05:30",
+  endDate: "2026-12-13T23:00:00+05:30",
+  location: { address: "Avora Resort, Seitheke Basa", city: "Chümoukedima" },
+  ticketTypes: [{ name: "Festival Entry", price: 200, quantity: 1000 }],
+  status: "published",
+  isFeatured: true,
+  isFreeEvent: false,
+  slug: EUPHORIA_EVENT_SLUG,
+}
+
 const LOCAL_PREVIEW_EVENTS: Event[] = [
   {
     _id: "preview-luna-ray",
@@ -91,7 +108,16 @@ const lowestPrice = (event: Event) => {
   return `From ₹${Math.min(...prices).toLocaleString("en-IN")}`
 }
 
-const imageFor = (event: Event) => event.banner || event.coverImage || event.gallery?.[0]?.url || FALLBACK_EVENT_IMAGE
+const isEuphoriaEvent = (event: Event) =>
+  event.slug === EUPHORIA_EVENT_SLUG ||
+  String(event.title || "").toLowerCase().includes("euphoria festival") ||
+  String(event._id) === EUPHORIA_EVENT_SLUG
+
+const eventHref = (event: Event) => isEuphoriaEvent(event) ? "/euphoria-festival-2026" : "/events/" + event._id
+
+const imageFor = (event: Event) => isEuphoriaEvent(event)
+  ? "/euphoria/euphoria-mobile.jpeg"
+  : event.banner || event.coverImage || event.gallery?.[0]?.url || FALLBACK_EVENT_IMAGE
 
 export default function EventsPreviewPage() {
   const [events, setEvents] = useState<Event[]>([])
@@ -117,21 +143,26 @@ export default function EventsPreviewPage() {
           const end = new Date(event.endDate || event.startDate)
           return end >= today && event._id !== "68dac96e8d5dd14f277d5b1a"
         })
+        const apiEuphoria = upcoming.find(isEuphoriaEvent)
+        const featuredEuphoria = { ...(apiEuphoria || EUPHORIA_FEATURED_EVENT), isFeatured: true }
+        const eventsWithEuphoria = [featuredEuphoria, ...upcoming.filter((event) => !isEuphoriaEvent(event))]
         if (upcoming.length) {
-          setEvents(upcoming)
+          setEvents(eventsWithEuphoria)
           setDataSource("live")
         } else if (window.location.hostname === "localhost") {
-          setEvents(LOCAL_PREVIEW_EVENTS)
+          setEvents([EUPHORIA_FEATURED_EVENT, ...LOCAL_PREVIEW_EVENTS])
           setDataSource("preview")
         } else {
-          setEvents([])
+          setEvents([EUPHORIA_FEATURED_EVENT])
+          setDataSource("live")
         }
       } catch {
         if (window.location.hostname === "localhost") {
-          setEvents(LOCAL_PREVIEW_EVENTS)
+          setEvents([EUPHORIA_FEATURED_EVENT, ...LOCAL_PREVIEW_EVENTS])
           setDataSource("preview")
         } else {
-          setEvents([])
+          setEvents([EUPHORIA_FEATURED_EVENT])
+          setDataSource("live")
         }
       } finally {
         setLoading(false)
@@ -166,8 +197,12 @@ export default function EventsPreviewPage() {
     })
   }, [events, query, selectedCategory])
 
-  const featured = filteredEvents.filter((event) => event.isFeatured)
+  const featured = [
+    ...filteredEvents.filter(isEuphoriaEvent),
+    ...filteredEvents.filter((event) => event.isFeatured && !isEuphoriaEvent(event)),
+  ]
   const heroEvent = featured[0] || filteredEvents[0]
+  const heroIsEuphoria = !!heroEvent && isEuphoriaEvent(heroEvent)
   const cardEvents = (featured.length ? featured : filteredEvents).slice(0, 3)
   const weekEvents = filteredEvents.slice(3, 7)
 
@@ -199,15 +234,20 @@ export default function EventsPreviewPage() {
 
       <section className="mx-auto max-w-[1280px] px-5 pb-12 pt-6 lg:px-8 lg:pt-8">
         <div className="relative min-h-[500px] overflow-hidden rounded-[30px] bg-[#111111] shadow-[0_30px_80px_rgba(17,17,17,0.16)] lg:min-h-[560px]">
-          {heroEvent ? (
+          {heroIsEuphoria ? (
+            <div aria-hidden="true" className="absolute inset-0">
+              <Image src="/euphoria/euphoria-mobile.jpeg" alt="" fill priority unoptimized sizes="100vw" className="hidden object-cover opacity-75 transition-transform duration-[1600ms] hover:scale-105 sm:block" />
+              <Image src="/euphoria/euphoria-desktop.jpeg" alt="" fill priority unoptimized sizes="100vw" className="object-cover opacity-75 transition-transform duration-[1600ms] hover:scale-105 sm:hidden" />
+            </div>
+          ) : heroEvent ? (
             <Image src={imageFor(heroEvent)} alt={heroEvent.title} fill priority unoptimized className="object-cover opacity-75 transition-transform duration-[1600ms] hover:scale-105" />
           ) : <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_30%,#e94d3d,transparent_34%),linear-gradient(120deg,#111,#4b1714)]" />}
           <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-black/10" />
           <div className="relative flex min-h-[500px] max-w-[650px] flex-col justify-end p-7 pb-28 text-white sm:p-12 sm:pb-28 lg:min-h-[560px] lg:p-16 lg:pb-32">
             <span className="mb-5 w-fit rounded-full bg-[#f04438] px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em]">Live experiences</span>
-            <h1 className="max-w-[600px] text-5xl font-semibold leading-[0.98] tracking-[-0.06em] sm:text-6xl lg:text-7xl">Find your next unforgettable night</h1>
-            <p className="mt-5 max-w-[430px] text-base leading-7 text-white/72 sm:text-lg">Discover the people, places, and moments worth showing up for.</p>
-            <Link href="/events" className="mt-7 flex w-fit items-center gap-3 rounded-full bg-[#f04438] px-5 py-3 text-sm font-semibold transition-transform hover:-translate-y-1">Explore events <ArrowRight className="h-4 w-4" /></Link>
+            <h1 className="max-w-[600px] text-5xl font-semibold leading-[0.98] tracking-[-0.06em] sm:text-6xl lg:text-7xl">{heroIsEuphoria ? "Euphoria Festival 2026" : "Find your next unforgettable night"}</h1>
+            <p className="mt-5 max-w-[430px] text-base leading-7 text-white/72 sm:text-lg">{heroIsEuphoria ? "11–13 December at Avora Resort, Chümoukedima. Music, culture, sports and lifestyle." : "Discover the people, places, and moments worth showing up for."}</p>
+            <Link href={heroIsEuphoria ? "/euphoria-festival-2026" : "/events"} className="mt-7 flex w-fit items-center gap-3 rounded-full bg-[#f04438] px-5 py-3 text-sm font-semibold transition-transform hover:-translate-y-1">{heroIsEuphoria ? "Get Euphoria tickets" : "Explore events"} <ArrowRight className="h-4 w-4" /></Link>
             {heroEvent && <div className="mt-6 flex items-center gap-3 text-xs text-white/75 md:hidden"><span>{formatDate(heroEvent.startDate).full}</span><span className="h-1 w-1 rounded-full bg-white/50" /><span>{heroEvent.location?.city || "Your city"}</span><span className="h-1 w-1 rounded-full bg-white/50" /><span>{lowestPrice(heroEvent)}</span></div>}
           </div>
           <div className="absolute bottom-5 left-5 right-5 rounded-2xl bg-white p-2 shadow-2xl sm:bottom-7 sm:left-10 sm:right-10 lg:left-16 lg:right-16">
@@ -267,12 +307,12 @@ export default function EventsPreviewPage() {
 
 function EventCard({ event, featured }: { event: Event; featured?: boolean }) {
   const date = formatDate(event.startDate)
-  return <Link href={`/events/${event._id}`} className={`event-reveal group relative min-w-[82vw] snap-start overflow-hidden rounded-2xl border border-black/10 bg-white transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl md:min-w-0 ${featured ? "md:col-span-1" : ""}`}><div className="relative aspect-[1.45] overflow-hidden bg-[#f6f4f1]"><Image src={imageFor(event)} alt={event.title} fill unoptimized className="object-cover transition-transform duration-700 group-hover:scale-105" /><div className="absolute left-3 top-3 rounded-xl bg-white px-2.5 py-2 text-center shadow-sm"><div className="text-[10px] font-bold tracking-wider text-[#f04438]">{date.month}</div><div className="text-xl font-semibold leading-none">{date.day}</div></div><button type="button" aria-label={`Save ${event.title}`} onClick={(click) => click.preventDefault()} className="absolute right-3 top-3 rounded-full bg-white/90 p-2 text-black/70 backdrop-blur transition-colors hover:text-[#f04438]"><Heart className="h-4 w-4" /></button></div><div className="p-4"><div className="mb-2 flex items-center justify-between gap-3 text-xs text-black/50"><span>{event.category || "Event"}</span><span>{lowestPrice(event)}</span></div><h3 className="line-clamp-2 text-lg font-semibold tracking-[-0.03em]">{event.title}</h3><p className="mt-2 flex items-center gap-1 text-sm text-black/50"><MapPin className="h-3.5 w-3.5 text-[#f04438]" />{event.location?.city || "Location TBA"}</p></div></Link>
+  return <Link href={eventHref(event)} className={`event-reveal group relative min-w-[82vw] snap-start overflow-hidden rounded-2xl border border-black/10 bg-white transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl md:min-w-0 ${featured ? "md:col-span-1" : ""}`}><div className="relative aspect-[1.45] overflow-hidden bg-[#f6f4f1]"><Image src={imageFor(event)} alt={event.title} fill unoptimized className="object-cover transition-transform duration-700 group-hover:scale-105" /><div className="absolute left-3 top-3 rounded-xl bg-white px-2.5 py-2 text-center shadow-sm"><div className="text-[10px] font-bold tracking-wider text-[#f04438]">{date.month}</div><div className="text-xl font-semibold leading-none">{date.day}</div></div><button type="button" aria-label={`Save ${event.title}`} onClick={(click) => click.preventDefault()} className="absolute right-3 top-3 rounded-full bg-white/90 p-2 text-black/70 backdrop-blur transition-colors hover:text-[#f04438]"><Heart className="h-4 w-4" /></button></div><div className="p-4"><div className="mb-2 flex items-center justify-between gap-3 text-xs text-black/50"><span>{event.category || "Event"}</span><span>{lowestPrice(event)}</span></div><h3 className="line-clamp-2 text-lg font-semibold tracking-[-0.03em]">{event.title}</h3><p className="mt-2 flex items-center gap-1 text-sm text-black/50"><MapPin className="h-3.5 w-3.5 text-[#f04438]" />{event.location?.city || "Location TBA"}</p></div></Link>
 }
 
 function TimelineEvent({ event }: { event: Event }) {
   const date = formatDate(event.startDate)
-  return <Link href={`/events/${event._id}`} className="group grid grid-cols-[54px_1fr_auto] items-center gap-4 px-4 py-4 transition-colors hover:bg-[#f6f4f1] sm:grid-cols-[100px_1fr_auto] sm:px-6"><div className="text-center sm:text-left"><div className="text-[10px] font-bold uppercase tracking-widest text-[#f04438]">{date.month}</div><div className="text-2xl font-semibold">{date.day}</div></div><div className="flex min-w-0 items-center gap-4"><div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-lg bg-[#f6f4f1]"><Image src={imageFor(event)} alt="" fill unoptimized className="object-cover" /></div><div className="min-w-0"><h3 className="truncate font-semibold">{event.title}</h3><p className="truncate text-sm text-black/50">{event.location?.city || "Location TBA"} · {event.category || "Event"}</p></div></div><div className="hidden items-center gap-4 sm:flex"><span className="text-sm font-medium text-black/65">{lowestPrice(event)}</span><span className="rounded-full border border-black/15 px-4 py-2 text-sm font-semibold transition-colors group-hover:border-[#f04438] group-hover:text-[#f04438]">View</span></div><ChevronRight className="h-5 w-5 text-black/35 sm:hidden" /></Link>
+  return <Link href={eventHref(event)} className="group grid grid-cols-[54px_1fr_auto] items-center gap-4 px-4 py-4 transition-colors hover:bg-[#f6f4f1] sm:grid-cols-[100px_1fr_auto] sm:px-6"><div className="text-center sm:text-left"><div className="text-[10px] font-bold uppercase tracking-widest text-[#f04438]">{date.month}</div><div className="text-2xl font-semibold">{date.day}</div></div><div className="flex min-w-0 items-center gap-4"><div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-lg bg-[#f6f4f1]"><Image src={imageFor(event)} alt="" fill unoptimized className="object-cover" /></div><div className="min-w-0"><h3 className="truncate font-semibold">{event.title}</h3><p className="truncate text-sm text-black/50">{event.location?.city || "Location TBA"} · {event.category || "Event"}</p></div></div><div className="hidden items-center gap-4 sm:flex"><span className="text-sm font-medium text-black/65">{lowestPrice(event)}</span><span className="rounded-full border border-black/15 px-4 py-2 text-sm font-semibold transition-colors group-hover:border-[#f04438] group-hover:text-[#f04438]">View</span></div><ChevronRight className="h-5 w-5 text-black/35 sm:hidden" /></Link>
 }
 
 function EmptyState() { return <div className="rounded-2xl border border-dashed border-black/15 bg-[#f6f4f1] p-10 text-center text-black/55">No upcoming events match this search.</div> }
