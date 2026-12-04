@@ -12,7 +12,7 @@ const BLUE = "#0b5cab";
 interface Slot { id: string; label: string; capacity: number; }
 interface Product {
   id: string; name: string; sector: string; type: string; description: string;
-  pricePerSeat: number; seatsPerFlight: number; slots: Slot[];
+  pricePerSeat: number; originalPricePerSeat?: number; seatsPerFlight: number; slots: Slot[];
 }
 interface HeliConfig { operatingDays: string[]; bookingOpen: boolean; products: Product[]; }
 interface Avail { productId: string; slotId: string; capacity: number; booked: number; available: number; }
@@ -232,6 +232,8 @@ export default function HeliBookingPage() {
               const on = p.id === productId;
               const image = productImage(p);
               const isShuttle = p.type === "shuttle";
+              const hasDiscount = typeof p.originalPricePerSeat === "number" && p.originalPricePerSeat > p.pricePerSeat;
+              const discountPercent = hasDiscount ? Math.round((1 - p.pricePerSeat / p.originalPricePerSeat!) * 100) : 0;
               return (
                 <button key={p.id} type="button" aria-pressed={on}
                   onClick={() => { setProductId(p.id); setSlotId(""); }}
@@ -259,6 +261,10 @@ export default function HeliBookingPage() {
                             {p.sector && <p className="mt-1 text-sm font-medium text-slate-600">{p.sector}</p>}
                           </div>
                           <div className="shrink-0 text-right">
+                            {hasDiscount && <div className="mb-1 flex items-center justify-end gap-2">
+                              <span className="text-xs text-slate-500 line-through decoration-rose-500">₹{p.originalPricePerSeat!.toLocaleString("en-IN")}</span>
+                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">{discountPercent}% OFF</span>
+                            </div>}
                             <p className="text-2xl font-extrabold tracking-tight" style={{ color: BLUE }}>₹{p.pricePerSeat.toLocaleString("en-IN")}</p>
                             <p className="text-xs text-slate-500">{isShuttle ? "per seat · one way" : "per seat · per ride"}</p>
                           </div>
