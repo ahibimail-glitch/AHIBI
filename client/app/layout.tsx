@@ -48,24 +48,21 @@ export default function RootLayout({
 
           {/* Meta Pixel */}
           <Script
-            id="meta-pixel-lib"
-            src="https://connect.facebook.net/en_US/fbevents.js"
-            strategy="afterInteractive"
-          />
-          <Script
-            id="meta-pixel-init"
+            id="meta-pixel"
             strategy="afterInteractive"
             dangerouslySetInnerHTML={{
               __html: `
-                window.fbq = window.fbq || function () {
-                  (window.fbq.q = window.fbq.q || []).push(arguments);
-                };
-                window._fbq = window._fbq || window.fbq;
-                window.fbq.loaded = true;
-                window.fbq.version = '2.0';
-                window.fbq('init', '626872173187308');
-                window.fbq('init', '2478287072697935');
-                window.fbq('track', 'PageView');
+                !function(f,b,e,v,n,t,s)
+                {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+                n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+                if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+                n.queue=[];t=b.createElement(e);t.async=!0;
+                t.src=v;s=b.getElementsByTagName(e)[0];
+                s.parentNode.insertBefore(t,s)}(window, document,'script',
+                'https://connect.facebook.net/en_US/fbevents.js');
+                fbq('init', '626872173187308');
+                fbq('init', '2478287072697935');
+                fbq('track', 'PageView');
               `,
             }}
           />
