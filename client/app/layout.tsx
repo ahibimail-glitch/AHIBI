@@ -64,6 +64,7 @@ export default function RootLayout({
                 window.fbq.loaded = true;
                 window.fbq.version = '2.0';
                 window.fbq('init', '626872173187308');
+                window.fbq('init', '2478287072697935');
                 window.fbq('track', 'PageView');
               `,
             }}
@@ -74,6 +75,13 @@ export default function RootLayout({
               width="1"
               style={{ display: "none" }}
               src="https://www.facebook.com/tr?id=626872173187308&ev=PageView&noscript=1"
+            />
+            <img
+              height="1"
+              width="1"
+              style={{ display: "none" }}
+              src="https://www.facebook.com/tr?id=2478287072697935&ev=PageView&noscript=1"
+              alt=""
             />
           </noscript>
         </VenueAuthProvider>
