@@ -113,6 +113,18 @@ const isEuphoriaEvent = (event: Event) =>
   String(event.title || "").toLowerCase().includes("euphoria festival") ||
   String(event._id) === EUPHORIA_EVENT_SLUG
 
+const uniqueEventsByTitleAndDay = (items: Event[]) => {
+  const unique = new Map<string, Event>()
+  for (const event of items) {
+    const title = String(event.title || "").normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ")
+    const day = String(event.startDate || "").slice(0, 10)
+    const fallback = String(event.slug || event._id)
+    const key = title && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `${title}|${day}` : fallback
+    unique.set(key, event)
+  }
+  return [...unique.values()]
+}
+
 const eventHref = (event: Event) => isEuphoriaEvent(event) ? "/euphoria-festival-2026" : "/events/" + event._id
 
 const imageFor = (event: Event) => isEuphoriaEvent(event)
@@ -145,12 +157,15 @@ export default function EventsPreviewPage() {
         })
         const apiEuphoria = upcoming.find(isEuphoriaEvent)
         const featuredEuphoria = { ...(apiEuphoria || EUPHORIA_FEATURED_EVENT), isFeatured: true }
-        const eventsWithEuphoria = [featuredEuphoria, ...upcoming.filter((event) => !isEuphoriaEvent(event))]
+        const eventsWithEuphoria = uniqueEventsByTitleAndDay([
+          featuredEuphoria,
+          ...upcoming.filter((event) => !isEuphoriaEvent(event)),
+        ])
         if (upcoming.length) {
           setEvents(eventsWithEuphoria)
           setDataSource("live")
         } else if (window.location.hostname === "localhost") {
-          setEvents([EUPHORIA_FEATURED_EVENT, ...LOCAL_PREVIEW_EVENTS])
+          setEvents(uniqueEventsByTitleAndDay([EUPHORIA_FEATURED_EVENT, ...LOCAL_PREVIEW_EVENTS]))
           setDataSource("preview")
         } else {
           setEvents([EUPHORIA_FEATURED_EVENT])
