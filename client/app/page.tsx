@@ -133,6 +133,18 @@ const getVenueImage = (venue: PublicVenue, idx?: number) => {
 
 const getEventImage = (event?: Event) => resolveImageUrl(event?.banner, "event")
 
+const uniqueEventsByTitleAndDay = (items: Event[]) => {
+  const unique = new Map<string, Event>()
+  for (const event of items) {
+    const title = String(event.title || "").normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ")
+    const day = String(event.startDate || "").slice(0, 10)
+    const fallback = String(event.slug || event._id)
+    const key = title && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `${title}|${day}` : fallback
+    unique.set(key, event)
+  }
+  return [...unique.values()]
+}
+
 const getRecommendedEventBanner = (event: Event) => {
   if (event.banner) return event.banner
   const label = `${event.title || ""} ${event.slug || ""}`.toLowerCase()
@@ -557,7 +569,12 @@ function LegacyHomePage() {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
         const response = await fetch(`${apiUrl}/api/events?isFeatured=true&limit=100`)
         if (!response.ok) {
-          setFeaturedEvents([...festivalEvents, NUSC_HOME_MATCH_SERIES, EUPHORIA_FESTIVAL, HELI_TAXI_2026])
+          setFeaturedEvents(uniqueEventsByTitleAndDay([
+            ...festivalEvents,
+            NUSC_HOME_MATCH_SERIES,
+            EUPHORIA_FESTIVAL,
+            HELI_TAXI_2026,
+          ]))
           return
         }
         const data: EventsResponse = await response.json()
@@ -575,12 +592,21 @@ function LegacyHomePage() {
             (a, b) =>
               new Date(a.startDate).getTime() - new Date(b.startDate).getTime()
           )
-        const uniqueRecommendedEvents = [...new Map(
-          [...festivalEvents, ...normalized, NUSC_HOME_MATCH_SERIES, EUPHORIA_FESTIVAL, HELI_TAXI_2026].map((event) => [String(event._id), event])
-        ).values()]
+        const uniqueRecommendedEvents = uniqueEventsByTitleAndDay([
+          ...festivalEvents,
+          ...normalized,
+          NUSC_HOME_MATCH_SERIES,
+          EUPHORIA_FESTIVAL,
+          HELI_TAXI_2026,
+        ])
         setFeaturedEvents(uniqueRecommendedEvents)
       } catch {
-        setFeaturedEvents([...festivalEvents, NUSC_HOME_MATCH_SERIES, EUPHORIA_FESTIVAL, HELI_TAXI_2026])
+        setFeaturedEvents(uniqueEventsByTitleAndDay([
+            ...festivalEvents,
+            NUSC_HOME_MATCH_SERIES,
+            EUPHORIA_FESTIVAL,
+            HELI_TAXI_2026,
+          ]))
       } finally {
         setIsLoading(false)
       }
