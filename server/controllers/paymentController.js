@@ -92,16 +92,23 @@ exports.createOrder = async (req, res) => {
     // NUSC home match orders must use the inventory-aware checkout flow.
     const requestedEventId = bookingDetails?.event?._id || bookingDetails?.event;
     if (requestedEventId) {
-      const requestedEvent = await Event.findById(requestedEventId).select('slug title');
+      const requestedEvent = await Event.findById(requestedEventId).select('slug title startDate');
       if (requestedEvent?.slug?.startsWith('nusc-home-match-')) {
         return res.status(409).json({ message: 'Use the NUSC home match checkout for these tickets.' });
       }
       // NUSC matches sold as standalone events still respect the NUSC ticket-sales pause.
       if (requestedEvent && (/nusc/i.test(String(requestedEvent.slug || '')) || /nusc/i.test(String(requestedEvent.title || '')))) {
         try {
-          const nuscInv = await NuscHomeMatchInventory.findOne({ key: 'nusc-il-2026-27' }).select('ticketSalesPaused').lean();
-          if (nuscInv && nuscInv.ticketSalesPaused) {
-            return res.status(409).json({ success: false, message: 'Ticket sales are paused right now. Please check back shortly.', code: 'SALES_PAUSED' });
+          const nuscInv = await NuscHomeMatchInventory.findOne({ key: 'nusc-il-2026-27' }).select('ticketSalesPaused pausedCategories pausedMatchDates pausedMatchCategories').lean();
+          const matchDate = requestedEvent.startDate ? new Date(requestedEvent.startDate).toISOString().slice(0, 10) : '';
+          const matchPaused = matchDate && Array.isArray(nuscInv?.pausedMatchDates) && nuscInv.pausedMatchDates.includes(matchDate);
+          const pausedCategories = new Set([...(nuscInv?.pausedCategories || []), ...((matchDate && Array.isArray(nuscInv?.pausedMatchCategories?.[matchDate])) ? nuscInv.pausedMatchCategories[matchDate] : [])]);
+          const requestedCategory = (bookingDetails?.tickets || []).map((ticket) => String(ticket.ticketType || ticket.name || '')).find((category) => pausedCategories.has(category));
+          if (nuscInv && (nuscInv.ticketSalesPaused || matchPaused)) {
+            return res.status(409).json({ success: false, message: matchPaused && !nuscInv.ticketSalesPaused ? 'Ticket sales for this match are paused right now. Please check back shortly.' : 'Ticket sales are paused right now. Please check back shortly.', code: matchPaused && !nuscInv.ticketSalesPaused ? 'MATCH_SALES_PAUSED' : 'SALES_PAUSED' });
+          }
+          if (requestedCategory) {
+            return res.status(409).json({ success: false, message: `${requestedCategory} sales for this match are paused right now. Please check back shortly.`, code: 'CATEGORY_PAUSED' });
           }
         } catch (e) { /* fail open — never block sales on a read error */ }
       }
