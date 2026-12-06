@@ -624,7 +624,7 @@ export default function NuscHomeMatchesPage() {
                         type="checkbox"
                         checked={checked}
                         onChange={(event) => toggleMatchDate(match.date, event.target.checked)}
-                        disabled={venueOnly && !checked}
+                        disabled={venueOnly && !checked || Boolean(selectedPass && NUSC_PASS_TICKET_TYPES[selectedPass] && !checked && isPassPausedForDate(match.date, NUSC_PASS_TICKET_TYPES[selectedPass]))}
                         className="mt-0.5 h-5 w-5 shrink-0 accent-[#c91d31]"
                         aria-label={`${match.label}, ${match.opponent}, ${match.time}`}
                       />
@@ -648,7 +648,7 @@ export default function NuscHomeMatchesPage() {
                         type="checkbox"
                         checked={checked}
                         onChange={(event) => toggleMatchDate(match.date, event.target.checked)}
-                        disabled={venueOnly && !checked}
+                        disabled={venueOnly && !checked || Boolean(selectedPass && NUSC_PASS_TICKET_TYPES[selectedPass] && !checked && isPassPausedForDate(match.date, NUSC_PASS_TICKET_TYPES[selectedPass]))}
                         className="mt-0.5 h-5 w-5 shrink-0 accent-[#c91d31]"
                         aria-label={`${match.label}, ${match.opponent}, ${match.time}`}
                       />
@@ -681,7 +681,8 @@ export default function NuscHomeMatchesPage() {
               const passUnavailableForSelection = selectedMatchDates.length > 0 &&
                 pausedSelectedDates.length === selectedMatchDates.length;
               return (
-              <button key={pass.id} type="button" aria-pressed={selected} disabled={passCategory === "single-match" && pauseStatus.status !== "ready"} onClick={() => {
+              <button key={pass.id} type="button" aria-pressed={selected} disabled={passCategory === "single-match" && (pauseStatus.status !== "ready" || passUnavailableForSelection)} onClick={() => {
+                if (passCategory === "single-match" && passUnavailableForSelection) return;
                 setSelectedPass(pass.id);
                 if (pass.id === "suite-single-match") setSelectedMatchDates((dates) => dates.slice(0, 1));
               }} className={`group flex h-full min-h-0 flex-col rounded-2xl border p-5 text-left transition sm:min-h-[290px] sm:p-6 ${selected ? "border-[#d41e32] bg-[#fff8f8] shadow-[0_12px_35px_rgba(212,30,50,0.12)] ring-1 ring-[#d41e32]" : "border-[#dfe4de] bg-white hover:-translate-y-1 hover:border-[#b8c3b8] hover:shadow-lg"}`}>
