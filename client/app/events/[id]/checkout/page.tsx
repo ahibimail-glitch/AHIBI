@@ -80,6 +80,13 @@ interface TicketType {
   zones?: Array<{ name: string; capacity: number; available: number }>;
 }
 
+interface NuscSalesPauseState {
+  paused: boolean;
+  pausedCategories: string[];
+  pausedMatchDates: string[];
+  pausedMatchCategories: Record<string, string[]>;
+}
+
 interface Event {
   _id: string;
   slug?: string;
@@ -137,6 +144,8 @@ export default function CheckoutPage() {
   const pendingTicketOrderStorageKey = `ahibiPendingTicketOrder:${eventId}`;
 
   const [event, setEvent] = useState<Event | null>(null);
+  const [nuscPauseState, setNuscPauseState] = useState<NuscSalesPauseState | null>(null);
+  const [nuscPauseStateReady, setNuscPauseStateReady] = useState(false);
   const isVenueOnlyNuscMatch = isNuscVenueOnlyMatch(getNuscMatchDateFromSlug(event?.slug) ?? "");
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -349,7 +358,30 @@ export default function CheckoutPage() {
   }, [eventId, router]);
 
   useEffect(() => {
-    if (!event?.slug?.startsWith("nusc-home-match-") || nuscPassPreselectionRef.current) return;
+    if (!event?.slug?.startsWith("nusc-home-match-")) return;
+    let cancelled = false;
+    setNuscPauseStateReady(false);
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/nusc-home-matches/sales-status`, { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Could not read ticket sales status");
+        const payload = await response.json();
+        if (!payload?.success || !payload?.data) throw new Error("Invalid ticket sales status");
+        if (!cancelled) {
+          setNuscPauseState(payload.data);
+          setNuscPauseStateReady(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setNuscPauseState(null);
+          setNuscPauseStateReady(true);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [event?.slug]);
+
+  useEffect(() => {
+    if (!event?.slug?.startsWith("nusc-home-match-") || !nuscPauseStateReady || nuscPassPreselectionRef.current) return;
     const passId = new URLSearchParams(window.location.search).get("nuscPass");
     if (!passId) return;
     nuscPassPreselectionRef.current = true;
@@ -359,7 +391,13 @@ export default function CheckoutPage() {
       ? event.ticketTypes.find((item) => item.name === ticketName)
       : undefined;
 
-    if (!ticket || (!ticket.unlimited && ticket.quantity <= ticket.sold)) {
+    const matchDate = getNuscMatchDateFromSlug(event.slug);
+    const normalizeCategory = (value: string) => value.normalize("NFKC").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
+    const pausedTypes = [...(nuscPauseState?.pausedCategories || []), ...(nuscPauseState?.pausedMatchCategories?.[matchDate] || [])];
+    const ticketPaused = !nuscPauseStateReady || !nuscPauseState || nuscPauseState.paused ||
+      nuscPauseState.pausedMatchDates?.includes(matchDate) ||
+      pausedTypes.some((name) => normalizeCategory(name) === normalizeCategory(ticketName || ""));
+    if (!ticket || ticketPaused || (!ticket.unlimited && ticket.quantity <= ticket.sold)) {
       toast.error("That NUSC pass is not available for this match.");
       return;
     }
@@ -369,7 +407,7 @@ export default function CheckoutPage() {
       if (current.size > 0) return current;
       return new Map(current).set(ticket._id, { ticket, quantity: 1 });
     });
-  }, [event]);
+  }, [event, nuscPauseStateReady, nuscPauseState]);
 
   const subtotalAmount = Array.from(selectedTickets.values()).reduce((sum, item) => sum + (item.ticket.price * item.quantity), 0);
   const baseSubtotalAmount = Array.from(selectedTickets.values()).reduce((sum, item) => {
@@ -382,6 +420,17 @@ export default function CheckoutPage() {
 
   const isFreeEvent = event?.isFreeEvent || false;
   const isNuscHomeMatchEvent = !!event?.slug?.startsWith("nusc-home-match-");
+  const isNuscCategoryPaused = (ticketName: string) => {
+    if (!isNuscHomeMatchEvent) return false;
+    if (!nuscPauseStateReady || !nuscPauseState || !event?.slug) return true;
+    const matchDate = getNuscMatchDateFromSlug(event.slug);
+    const normalizeCategory = (value: string) => value.normalize("NFKC").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
+    const pausedTypes = [...(nuscPauseState.pausedCategories || []), ...(nuscPauseState.pausedMatchCategories?.[matchDate] || [])];
+    return nuscPauseState.paused || nuscPauseState.pausedMatchDates?.includes(matchDate) === true ||
+      pausedTypes.some((name) => normalizeCategory(name) === normalizeCategory(ticketName));
+  };
+  const hasPausedNuscSelection = isNuscHomeMatchEvent &&
+    Array.from(selectedTickets.values()).some(({ ticket }) => isNuscCategoryPaused(ticket.name));
   const hasRequiredGeneralZones = Array.from(selectedTickets.entries()).every(([ticketId, item]) => {
     if (!isNuscHomeMatchEvent || item.ticket.name !== NUSC_PASS_TICKET_TYPE_NAMES["general-single"]) return true;
     const zone = item.ticket.zones?.find((area) => area.name === selectedGeneralZones[ticketId]);
@@ -1431,7 +1480,8 @@ export default function CheckoutPage() {
                 <div className="space-y-4">
                   {event.ticketTypes && event.ticketTypes.length > 0 ? (
                     event.ticketTypes.map((ticket) => {
-                      const isSoldOut = isVenueOnlyNuscMatch || ticket.venueSalesOnly || (!ticket.unlimited && ticket.quantity <= ticket.sold);
+                      const isNuscPaused = isNuscCategoryPaused(ticket.name);
+                      const isSoldOut = isVenueOnlyNuscMatch || ticket.venueSalesOnly || isNuscPaused || (!ticket.unlimited && ticket.quantity <= ticket.sold);
                       const selectedItem = selectedTickets.get(ticket._id);
                       const quantity = selectedItem?.quantity || 0;
                       const isExpanded = expandedTickets.has(ticket._id);
@@ -1601,7 +1651,7 @@ export default function CheckoutPage() {
               {/* Proceed Button */}
               <button
                 onClick={handleProceed}
-                disabled={isVenueOnlyNuscMatch || selectedTickets.size === 0 || (isNuscHomeMatchEvent && !hasRequiredGeneralZones)}
+                disabled={isVenueOnlyNuscMatch || selectedTickets.size === 0 || (isNuscHomeMatchEvent && (!hasRequiredGeneralZones || hasPausedNuscSelection || !nuscPauseStateReady))}
                 className={`${isNuscHomeMatchEvent ? "hidden lg:block" : ""}
     w-full
     py-3 sm:py-4
@@ -1897,7 +1947,7 @@ export default function CheckoutPage() {
           <button
             type="button"
             onClick={handleProceed}
-            disabled={isVenueOnlyNuscMatch || selectedTickets.size === 0 || (isNuscHomeMatchEvent && !hasRequiredGeneralZones)}
+            disabled={isVenueOnlyNuscMatch || selectedTickets.size === 0 || (isNuscHomeMatchEvent && (!hasRequiredGeneralZones || hasPausedNuscSelection || !nuscPauseStateReady))}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-red-700 active:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
           >
             {isFreeEvent ? "Continue to RSVP review" : "Continue to review"}
