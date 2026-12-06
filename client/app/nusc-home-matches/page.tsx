@@ -196,7 +196,7 @@ export default function NuscHomeMatchesPage() {
   const isPassPausedForDate = (date: string, ticketName: string) => {
     if (pauseStatus.status !== "ready") return true;
     if (pauseStatus.paused || pauseStatus.pausedMatchDates.includes(date)) return true;
-    const normalize = (value: string) => value.normalize("NFKC").replace(/[\\u2010-\\u2015\\u2212]/g, "-").replace(/\\s+/g, " ").trim().toLowerCase();
+    const normalize = (value: string) => value.normalize("NFKC").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
     const blocked = [...pauseStatus.pausedCategories, ...(pauseStatus.pausedMatchCategories[date] || [])];
     return blocked.some((category) => normalize(category) === normalize(ticketName));
   };
