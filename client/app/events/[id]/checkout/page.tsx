@@ -392,7 +392,7 @@ export default function CheckoutPage() {
       : undefined;
 
     const matchDate = getNuscMatchDateFromSlug(event.slug);
-    const normalizeCategory = (value: string) => value.normalize("NFKC").replace(/[\\u2010-\\u2015\\u2212]/g, "-").replace(/\\s+/g, " ").trim().toLowerCase();
+    const normalizeCategory = (value: string) => value.normalize("NFKC").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
     const pausedTypes = [...(nuscPauseState?.pausedCategories || []), ...(nuscPauseState?.pausedMatchCategories?.[matchDate] || [])];
     const ticketPaused = !nuscPauseStateReady || !nuscPauseState || nuscPauseState.paused ||
       nuscPauseState.pausedMatchDates?.includes(matchDate) ||
@@ -424,7 +424,7 @@ export default function CheckoutPage() {
     if (!isNuscHomeMatchEvent) return false;
     if (!nuscPauseStateReady || !nuscPauseState || !event?.slug) return true;
     const matchDate = getNuscMatchDateFromSlug(event.slug);
-    const normalizeCategory = (value: string) => value.normalize("NFKC").replace(/[\\u2010-\\u2015\\u2212]/g, "-").replace(/\\s+/g, " ").trim().toLowerCase();
+    const normalizeCategory = (value: string) => value.normalize("NFKC").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
     const pausedTypes = [...(nuscPauseState.pausedCategories || []), ...(nuscPauseState.pausedMatchCategories?.[matchDate] || [])];
     return nuscPauseState.paused || nuscPauseState.pausedMatchDates?.includes(matchDate) === true ||
       pausedTypes.some((name) => normalizeCategory(name) === normalizeCategory(ticketName));
