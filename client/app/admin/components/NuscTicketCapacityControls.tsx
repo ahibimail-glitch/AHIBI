@@ -64,6 +64,8 @@ export default function NuscTicketCapacityControls() {
   const [paused, setPaused] = useState<boolean | null>(null);
   const [pauseBusy, setPauseBusy] = useState(false);
   const [pausedCategories, setPausedCategories] = useState<string[]>([]);
+  const [pausedMatchDates, setPausedMatchDates] = useState<string[]>([]);
+  const [pausedMatchCategories, setPausedMatchCategories] = useState<Record<string, string[]>>({});
 
   const token = useMemo(() => (
     typeof window === "undefined" ? "" : localStorage.getItem("admin_token") || ""
@@ -104,7 +106,12 @@ export default function NuscTicketCapacityControls() {
         cache: "no-store",
       });
       const body = await response.json().catch(() => ({}));
-      if (response.ok) { setPaused(!!body?.data?.paused); setPausedCategories(Array.isArray(body?.data?.pausedCategories) ? body.data.pausedCategories : []); }
+      if (response.ok) {
+        setPaused(!!body?.data?.paused);
+        setPausedCategories(Array.isArray(body?.data?.pausedCategories) ? body.data.pausedCategories : []);
+        setPausedMatchDates(Array.isArray(body?.data?.pausedMatchDates) ? body.data.pausedMatchDates : []);
+        setPausedMatchCategories(body?.data?.pausedMatchCategories && typeof body.data.pausedMatchCategories === "object" ? body.data.pausedMatchCategories : {});
+      }
     } catch {
       /* ignore — pause status is best-effort */
     }
@@ -164,6 +171,35 @@ export default function NuscTicketCapacityControls() {
     } finally {
       setPauseBusy(false);
     }
+  };
+
+  const updateMatchPause = async (matchDate: string, update: { paused?: boolean; pausedCategories?: string[] }) => {
+    setPauseBusy(true);
+    try {
+      const response = await fetch(`${apiUrl}/api/admin/nusc-home-matches/sales-paused`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        credentials: "include",
+        body: JSON.stringify({ matchDate, ...update }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || "Could not update this match.");
+      setPausedMatchDates(Array.isArray(body?.data?.pausedMatchDates) ? body.data.pausedMatchDates : []);
+      setPausedMatchCategories(body?.data?.pausedMatchCategories && typeof body.data.pausedMatchCategories === "object" ? body.data.pausedMatchCategories : {});
+      toast.success(update.pausedCategories
+        ? `Ticket category for ${matchDate} updated.`
+        : `Ticket sales for ${matchDate} ${update.paused ? "paused" : "resumed"}.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update this match.");
+    } finally {
+      setPauseBusy(false);
+    }
+  };
+
+  const toggleMatchCategory = (matchDate: string, category: string) => {
+    const current = pausedMatchCategories[matchDate] || [];
+    const next = current.includes(category) ? current.filter((item) => item !== category) : [...current, category];
+    void updateMatchPause(matchDate, { pausedCategories: next });
   };
 
   const saveCounts = async (row: CapacityRow) => {
@@ -396,14 +432,14 @@ export default function NuscTicketCapacityControls() {
             Sales {overview.salesEnabled ? "open" : "closed"}
           </div>
           <div className="flex items-center gap-2">
-            <span className={`text-xs font-medium ${paused ? "text-red-700" : "text-slate-500"}`}>{paused === null ? "" : paused ? "Purchases paused" : "Purchases live"}</span>
+            <span className={`text-xs font-medium ${paused ? "text-red-700" : "text-slate-500"}`}>{paused === null ? "" : paused ? "All NUSC purchases paused" : "Purchases live"}</span>
             <button
               type="button"
               onClick={() => togglePause(!paused)}
               disabled={pauseBusy || paused === null}
               className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 ${paused ? "bg-emerald-600 hover:bg-emerald-700" : "bg-red-600 hover:bg-red-700"}`}
             >
-              {paused === null ? "…" : paused ? "Resume ticket sales" : "Pause ticket sales"}
+              {paused === null ? "…" : paused ? "Resume all NUSC sales" : "Pause all NUSC sales"}
             </button>
           </div>
         </div>
@@ -454,7 +490,38 @@ export default function NuscTicketCapacityControls() {
         </div>
         {(overview.fixtures || []).map((fixture) => (
           <article key={fixture.matchDate} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <h3 className="font-semibold text-slate-900">{fixture.matchDate} · NUSC vs {fixture.opponent}</h3>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <h3 className="font-semibold text-slate-900">{fixture.matchDate} · NUSC vs {fixture.opponent}</h3>
+              <button
+                type="button"
+                disabled={pauseBusy}
+                onClick={() => void updateMatchPause(fixture.matchDate, { paused: !pausedMatchDates.includes(fixture.matchDate) })}
+                className={`rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50 ${pausedMatchDates.includes(fixture.matchDate) ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-800"}`}
+              >
+                {pausedMatchDates.includes(fixture.matchDate) ? "Resume this match" : "Pause this match"}
+              </button>
+            </div>
+            <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="text-sm font-semibold text-slate-800">Pause a ticket category for this match</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {Array.from(new Set([...(fixture.capacities || []).map((row) => row.ticketType).filter(Boolean), "General Pass"])).map((category) => {
+                  const isCategoryPaused = (pausedMatchCategories[fixture.matchDate] || []).includes(category);
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      disabled={pauseBusy || pausedMatchDates.includes(fixture.matchDate)}
+                      onClick={() => toggleMatchCategory(fixture.matchDate, category)}
+                      aria-pressed={isCategoryPaused}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${isCategoryPaused ? "border-red-300 bg-red-100 text-red-800" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"}`}
+                    >
+                      {category} · {isCategoryPaused ? "Paused" : "Selling"}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-xs text-slate-500">Pausing a match stops all ticket types for that match. Pausing a category affects only that match.</p>
+            </div>
             <div className="mt-2">
               {(fixture.capacities || [])
                 .filter((row) => row.ticketType !== "General Pass")
