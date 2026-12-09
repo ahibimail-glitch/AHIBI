@@ -85,7 +85,29 @@ exports.createOrder = async (req, res) => {
       postalCode: clean(shippingAddress.postalCode), country: clean(shippingAddress.country) || 'India',
       email: clean(req.user?.email)
     };
-    if (!address.fullName || !/^\+?[0-9]{10,15}$/.test(address.phone) || !address.addressLine1 || !address.city || !address.state || !address.postalCode || address.country.toLowerCase() !== 'india') return fail(res, 400, 'Enter a complete Indian delivery address and valid phone number.');
+    const missingFields = [];
+    if (!address.fullName) missingFields.push('full name');
+    if (!address.addressLine1) missingFields.push('address line');
+    if (!address.city) missingFields.push('city');
+    if (!address.state) missingFields.push('state');
+    if (!address.postalCode) missingFields.push('PIN code');
+
+    const phoneValid = /^\+?[0-9]{10,15}$/.test(address.phone);
+    const isIndia = address.country.toLowerCase() === 'india';
+
+    if (missingFields.length || !phoneValid || !isIndia) {
+      const reasons = [];
+      if (missingFields.length) reasons.push(`Missing ${missingFields.join(', ')}`);
+      if (!phoneValid) reasons.push('Enter a valid 10–15 digit phone number');
+      if (!isIndia) reasons.push(`Delivery is only available in India (received "${address.country}")`);
+      console.warn('[Hornbill merch] Address validation failed:', {
+        missingFields,
+        phoneValid,
+        phoneLength: address.phone.length,
+        country: address.country,
+      });
+      return fail(res, 400, `${reasons.join('. ')}.`);
+    }
 
     const catalog = await getCatalog();
     const products = catalog.products;

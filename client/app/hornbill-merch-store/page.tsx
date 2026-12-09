@@ -156,7 +156,20 @@ export default function HornbillMerchStore() {
     if(!isAuthenticated){window.location.href=createAuthRedirectUrl("/hornbill-merch-store");return;}
     const normalizedPhone=normalizePhone(address.phone);
     const cleanedAddress={...address,phone:normalizedPhone};
-    if(!cleanedAddress.fullName.trim()||!/^\+?[0-9]{10,15}$/.test(normalizedPhone)||!cleanedAddress.addressLine1.trim()||!cleanedAddress.city.trim()||!cleanedAddress.state.trim()||!cleanedAddress.postalCode.trim()){toast.error("Please complete your delivery details.");return;}
+    const missing:string[]=[];
+    if(!cleanedAddress.fullName.trim())missing.push("full name");
+    if(!cleanedAddress.addressLine1.trim())missing.push("address line");
+    if(!cleanedAddress.city.trim())missing.push("city");
+    if(!cleanedAddress.state.trim())missing.push("state");
+    if(!cleanedAddress.postalCode.trim())missing.push("PIN code");
+    const phoneOk=/^\+?[0-9]{10,15}$/.test(normalizedPhone);
+    if(missing.length||!phoneOk){
+      const parts:string[]=[];
+      if(missing.length)parts.push(`Missing ${missing.join(", ")}`);
+      if(!phoneOk)parts.push("Enter a valid 10–15 digit phone number");
+      toast.error(`${parts.join(". ")}.`);
+      return;
+    }
     if(!window.Razorpay){toast.error("Payment is loading. Please try again in a moment.");return;}
     setPaying(true);
     try{
