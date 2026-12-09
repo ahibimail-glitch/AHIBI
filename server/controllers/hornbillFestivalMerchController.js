@@ -10,6 +10,10 @@ function razorpay() {
   return razorpayClient;
 }
 const clean = value => String(value || '').trim();
+const normalizePhone = value => {
+  const digits = String(value || '').replace(/[^\d+]/g, '');
+  return digits.startsWith('+') ? digits : digits.replace(/\+/g, '');
+};
 const fail = (res, status, message) => res.status(status).json({ success:false, message });
 
 exports.getCatalog = async (req, res) => {
@@ -75,13 +79,13 @@ exports.createOrder = async (req, res) => {
     const { items = [], shippingAddress = {} } = req.body || {};
     if (!Array.isArray(items) || !items.length || items.length > 30) return fail(res, 400, 'Add at least one item to your bag.');
     const address = {
-      fullName: clean(shippingAddress.fullName), phone: clean(shippingAddress.phone),
+      fullName: clean(shippingAddress.fullName), phone: normalizePhone(shippingAddress.phone),
       addressLine1: clean(shippingAddress.addressLine1), addressLine2: clean(shippingAddress.addressLine2),
       city: clean(shippingAddress.city), state: clean(shippingAddress.state),
       postalCode: clean(shippingAddress.postalCode), country: clean(shippingAddress.country) || 'India',
       email: clean(req.user?.email)
     };
-    if (!address.fullName || !/^\\+?[0-9]{10,15}$/.test(address.phone) || !address.addressLine1 || !address.city || !address.state || !address.postalCode || address.country.toLowerCase() !== 'india') return fail(res, 400, 'Enter a complete Indian delivery address and valid phone number.');
+    if (!address.fullName || !/^\+?[0-9]{10,15}$/.test(address.phone) || !address.addressLine1 || !address.city || !address.state || !address.postalCode || address.country.toLowerCase() !== 'india') return fail(res, 400, 'Enter a complete Indian delivery address and valid phone number.');
 
     const catalog = await getCatalog();
     const products = catalog.products;
