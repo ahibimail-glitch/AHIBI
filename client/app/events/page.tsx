@@ -101,9 +101,12 @@ const isArchivedHornbillPromotion = (event: Pick<Event, "title" | "slug">) => {
     (label.includes("hornbill") && label.includes("festival"));
 };
 
+const isEuphoriaFestival = (event: Pick<Event, "title" | "slug">) =>
+  `${event.title || ""} ${event.slug || ""}`.toLowerCase().includes("euphoria");
+
 const getEventHref = (event: Event): string => {
   if (String(event._id) === RSVP_WORKSHOP_EVENT_ID) return "/events/workshop-rsvp";
-  if (String(event._id) === EUPHORIA_FESTIVAL_ID) return "/euphoria-festival-2026";
+  if (String(event._id) === EUPHORIA_FESTIVAL_ID || isEuphoriaFestival(event)) return "/euphoria-festival-2026";
   if (
     String(event._id) === HORNBILL_SHOWCASE_EVENT_ID ||
     String((event as any).slug || "") === "ticket-to-hornbill-showcase-day1" ||
@@ -247,7 +250,8 @@ export default function EventsPage() {
         setEvents([...(data.data.events || []).filter((event) =>
           String(event._id) !== CANCELLED_NUSC_MATCH_ID &&
           String((event as any).slug || "").toLowerCase() !== CANCELLED_NUSC_MATCH_SLUG &&
-          !isArchivedHornbillPromotion(event)
+          !isArchivedHornbillPromotion(event) &&
+          !isEuphoriaFestival(event)
         ), EUPHORIA_FESTIVAL]);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Failed to load events");
