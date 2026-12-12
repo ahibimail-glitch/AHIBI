@@ -31,8 +31,6 @@ import {
   EVENTS_HERO_IMAGE_WIDTH,
   EVENTS_HERO_IMAGE_HEIGHT,
 } from "@/lib/eventsHero";
-import HornbillFestivalShowcase from "@/components/HornbillFestivalShowcase";
-import HeliTaxiPromo from "@/components/HeliTaxiPromo";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -77,11 +75,11 @@ const EUPHORIA_FESTIVAL_ID = "euphoria-festival-2026";
 const EUPHORIA_FESTIVAL: Event = {
   _id: EUPHORIA_FESTIVAL_ID,
   title: "Euphoria Festival 2026",
-  description: "The first-ever festival in Nagaland \u2014 music, culture, sports & lifestyle. 11\u201313 December, Avora Resort, Ch\u00fcmoukedima.",
+  description: "The first-ever festival in Nagaland \u2014 music, culture, sports & lifestyle. 27\u201329 December, Avora Resort, Ch\u00fcmoukedima.",
   banner: "/euphoria/euphoria-poster.jpg",
   category: "Music",
-  startDate: "2026-12-11T10:00:00+05:30",
-  endDate: "2026-12-13T23:00:00+05:30",
+  startDate: "2026-12-27T10:00:00+05:30",
+  endDate: "2026-12-29T23:00:00+05:30",
   location: { address: "Avora Resort, Seitheke Basa", city: "Ch\u00fcmoukedima" },
   ticketTypes: [{ name: "Festival Entry", price: 200, quantity: 1000 }],
   status: "published",
@@ -89,42 +87,26 @@ const EUPHORIA_FESTIVAL: Event = {
   slug: "euphoria-festival-2026",
 };
 
-const HORNBILL_MERCH_HERO = {
-  url: "/hornbill-merch/hornbill-festival-official-merch-2026.jpg",
-  width: 1920,
-  height: 1080,
-  href: "/hornbill-merch-store",
-  alt: "Hornbill Festival official merchandise 2026 — shop now",
-};
-
 const EUPHORIA_FEATURE_HERO = {
   url: "/euphoria/euphoria-mobile.jpeg",
   width: 1600,
   height: 900,
   href: "/euphoria-festival-2026",
-  alt: "Euphoria Festival 2026 — 11 to 13 December at Avora Resort, Chümoukedima",
+  alt: "Euphoria Festival 2026 — 27 to 29 December at Avora Resort, Chümoukedima",
 };
 
-const HELI_TAXI_2026_ID = "heli-taxi-2026";
-const HELI_TAXI_2026: Event = {
-  _id: HELI_TAXI_2026_ID,
-  title: "Hornbill Heli Taxi 2026",
-  description: "Shuttle flights & aerial joyrides at Hornbill 2026 \u2014 Kohima By Sky, Dzukou Valley By Sky, and the Kohima\u2013Dimapur shuttle. 1\u201310 December.",
-  banner: "/images/HeliTaxii/hero-helicopter.jpg",
-  category: "Other",
-  startDate: "2026-12-01T08:00:00+05:30",
-  endDate: "2026-12-10T16:00:00+05:30",
-  location: { address: "Kohima, Nagaland", city: "Kohima" },
-  ticketTypes: [{ name: "Aerial Joyride", price: 4800, quantity: 100 }],
-  status: "published",
-  isFeatured: true,
-  slug: "heli-taxi-2026",
+const isArchivedHornbillPromotion = (event: Pick<Event, "title" | "slug">) => {
+  const label = `${event.title || ""} ${event.slug || ""}`.toLowerCase();
+  return label.includes("heli taxi") || label.includes("merch") ||
+    (label.includes("hornbill") && label.includes("festival"));
 };
+
+const isEuphoriaFestival = (event: Pick<Event, "title" | "slug">) =>
+  `${event.title || ""} ${event.slug || ""}`.toLowerCase().includes("euphoria");
 
 const getEventHref = (event: Event): string => {
   if (String(event._id) === RSVP_WORKSHOP_EVENT_ID) return "/events/workshop-rsvp";
-  if (String(event._id) === EUPHORIA_FESTIVAL_ID) return "/euphoria-festival-2026";
-  if (String(event._id) === HELI_TAXI_2026_ID) return "/HeliTaxii/book";
+  if (String(event._id) === EUPHORIA_FESTIVAL_ID || isEuphoriaFestival(event)) return "/euphoria-festival-2026";
   if (
     String(event._id) === HORNBILL_SHOWCASE_EVENT_ID ||
     String((event as any).slug || "") === "ticket-to-hornbill-showcase-day1" ||
@@ -267,8 +249,10 @@ export default function EventsPage() {
         const data: EventsResponse = await res.json();
         setEvents([...(data.data.events || []).filter((event) =>
           String(event._id) !== CANCELLED_NUSC_MATCH_ID &&
-          String((event as any).slug || "").toLowerCase() !== CANCELLED_NUSC_MATCH_SLUG
-        ), EUPHORIA_FESTIVAL, HELI_TAXI_2026]);
+          String((event as any).slug || "").toLowerCase() !== CANCELLED_NUSC_MATCH_SLUG &&
+          !isArchivedHornbillPromotion(event) &&
+          !isEuphoriaFestival(event)
+        ), EUPHORIA_FESTIVAL]);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Failed to load events");
       } finally {
@@ -300,22 +284,20 @@ export default function EventsPage() {
         const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/hero-images?active=true`);
         if (res.ok) {
           const data = await res.json();
-          let imgs = data.data.filter((i: any) =>
-            i.title?.toLowerCase().includes("events") ||
-            i.description?.toLowerCase().includes("events") ||
-            i.type === "events"
-          );
-          if (!imgs.length) imgs = data.data;
+          let imgs = data.data.filter((i: any) => {
+            const label = `${i.title || ""} ${i.description || ""} ${i.url || ""}`.toLowerCase();
+            const isArchivedPromo = label.includes("hornbill") || label.includes("merch") || label.includes("heli taxi");
+            return !isArchivedPromo && (label.includes("events") || i.type === "events");
+          });
           setHeroImages([
             EUPHORIA_FEATURE_HERO,
             ...imgs.map((i: any) => ({ url: i.url })),
-            HORNBILL_MERCH_HERO,
           ]);
         } else {
-          setHeroImages([EUPHORIA_FEATURE_HERO, { url: "/images/carausel1.jpg" }, HORNBILL_MERCH_HERO]);
+          setHeroImages([EUPHORIA_FEATURE_HERO, { url: "/images/carausel1.jpg" }]);
         }
       } catch {
-        setHeroImages([EUPHORIA_FEATURE_HERO, { url: "/images/carausel1.jpg" }, HORNBILL_MERCH_HERO]);
+        setHeroImages([EUPHORIA_FEATURE_HERO, { url: "/images/carausel1.jpg" }]);
       } finally {
         setLoadingHero(false);
       }
@@ -538,8 +520,6 @@ export default function EventsPage() {
         </section>
 
         {/* ── Mobile quick-search bar ──────────────────────────────────────── */}
-        <HeliTaxiPromo />
-        <HornbillFestivalShowcase compact />
 
         <div className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-gray-100 px-4 py-3">
           <div className="flex gap-2 max-w-2xl mx-auto">

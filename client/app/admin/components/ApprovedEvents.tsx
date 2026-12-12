@@ -109,6 +109,8 @@ export default function ApprovedEvents() {
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionNotice, setActionNotice] = useState("");
+  const [processingEventId, setProcessingEventId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [viewStatus, setViewStatus] = useState<'approved' | 'paused'>('approved');
 
@@ -177,25 +179,28 @@ export default function ApprovedEvents() {
   }, [viewStatus]);
 
   const handlePauseEvent = async (id: string) => {
+    const token = localStorage.getItem("admin_token");
+    if (!token) {
+      window.location.href = "/admin/login";
+      return;
+    }
+    setProcessingEventId(id);
+    setActionNotice("");
     try {
-      const token = localStorage.getItem("admin_token");
-      if (!token) return;
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
       const res = await axios.put(`${apiUrl}/api/admin/events/${id}/pause`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      if (res.status === 200) {
-        // If viewing approved list, remove; if viewing paused, update item
-        if (viewStatus === 'approved') {
-          setEvents(prev => prev.filter(e => e._id !== id));
-        } else {
-          const updated = res.data.data?.event || res.data.event || res.data;
-          setEvents(prev => prev.map(e => e._id === id ? updated : e));
-        }
-      }
-    } catch (e) {
+      const updated = res.data.data?.event || res.data.event || res.data;
+      setEvents(prev => viewStatus === 'approved'
+        ? prev.filter(event => event._id !== id)
+        : prev.map(event => event._id === id ? updated : event));
+      setActionNotice("Event paused. It is hidden from public listings and remains available in the Paused admin tab.");
+    } catch (e: any) {
       console.error('Pause event failed', e);
-      alert('Failed to pause event');
+      setActionNotice(e?.response?.data?.message || e?.message || "Could not pause this event. Please try again.");
+    } finally {
+      setProcessingEventId(null);
     }
   };
 
@@ -673,7 +678,8 @@ export default function ApprovedEvents() {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle>Approved Events</CardTitle>
-              <CardDescription>View and manage all approved events on the platform</CardDescription>
+              <CardDescription>View and manage approved or paused events on the platform</CardDescription>
+              {actionNotice && <p role="status" className="mt-2 text-sm text-blue-700">{actionNotice}</p>}
             </div>
             <div className="flex items-center gap-3">
               <div className="inline-flex rounded-md border overflow-hidden">
@@ -737,12 +743,12 @@ export default function ApprovedEvents() {
                         <div className="flex justify-end gap-2">
                           {/* Pause/Resume button */}
                           {event.status === 'approved' ? (
-                            <Button variant="outline" size="sm" className="h-8 gap-1 text-amber-600 hover:bg-amber-50" onClick={() => handlePauseEvent(event._id)}>
-                              Pause
+                            <Button type="button" variant="outline" size="sm" disabled={processingEventId === event._id} className="h-8 gap-1 text-amber-600 hover:bg-amber-50" onClick={() => handlePauseEvent(event._id)}>
+                              {processingEventId === event._id ? "Pausing…" : "Pause"}
                             </Button>
                           ) : event.status === 'paused' ? (
-                            <Button variant="outline" size="sm" className="h-8 gap-1 text-green-600 hover:bg-green-50" onClick={() => handleResumeEvent(event._id)}>
-                              Resume
+                            <Button type="button" variant="outline" size="sm" disabled={processingEventId === event._id} className="h-8 gap-1 text-green-600 hover:bg-green-50" onClick={() => handleResumeEvent(event._id)}>
+                              {processingEventId === event._id ? "Resuming…" : "Resume"}
                             </Button>
                           ) : null}
                           <Button variant="outline" size="sm" className="h-8 gap-1" onClick={() => handleEditClick(event)}><Edit className="h-3.5 w-3.5" /><span>Edit</span></Button>

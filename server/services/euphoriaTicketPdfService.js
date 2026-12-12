@@ -39,7 +39,7 @@ async function buildEuphoriaTickets(booking) {
     doc.fillColor('#ffffff').fontSize(22).font('Helvetica-Bold')
       .text('EUPHORIA FESTIVAL 2026', 40, 30, { align: 'left' });
     doc.fontSize(11).font('Helvetica')
-      .text('11–13 December 2026  ·  Avora Resort, Chümoukedima, Nagaland', 40, 60);
+      .text('27–29 December 2026  ·  Avora Resort, Chümoukedima, Nagaland', 40, 60);
 
     // Ticket card
     const top = 130;

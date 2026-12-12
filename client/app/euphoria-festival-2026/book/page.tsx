@@ -294,7 +294,7 @@ export default function EuphoriaBookingPage() {
     <div className="min-h-screen bg-gray-50 text-gray-900 px-4 py-10">
       <div className="max-w-xl mx-auto">
         <h1 className="text-3xl font-bold">Book Euphoria Festival 2026</h1>
-        <p className="text-gray-500 mt-1">11–13 December · Avora Resort, Chümoukedima</p>
+        <p className="text-gray-500 mt-1">27–29 December · Avora Resort, Chümoukedima</p>
 
         {/* Festival entry */}
         <section className="mt-8 rounded-2xl border border-gray-200 bg-white shadow-sm p-5">

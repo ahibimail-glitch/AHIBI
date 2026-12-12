@@ -14,11 +14,11 @@ const EUPHORIA_EVENT_SLUG = "euphoria-festival-2026"
 const EUPHORIA_FEATURED_EVENT: Event = {
   _id: EUPHORIA_EVENT_SLUG,
   title: "Euphoria Festival 2026",
-  description: "The first-ever festival in Nagaland — music, culture, sports & lifestyle. 11–13 December, Avora Resort, Chümoukedima.",
+  description: "The first-ever festival in Nagaland — music, culture, sports & lifestyle. 27–29 December, Avora Resort, Chümoukedima.",
   banner: "/euphoria/euphoria-poster.jpg",
   category: "Music",
-  startDate: "2026-12-11T10:00:00+05:30",
-  endDate: "2026-12-13T23:00:00+05:30",
+  startDate: "2026-12-27T10:00:00+05:30",
+  endDate: "2026-12-29T23:00:00+05:30",
   location: { address: "Avora Resort, Seitheke Basa", city: "Chümoukedima" },
   ticketTypes: [{ name: "Festival Entry", price: 200, quantity: 1000 }],
   status: "published",
@@ -261,7 +261,7 @@ export default function EventsPreviewPage() {
           <div className="relative flex min-h-[500px] max-w-[650px] flex-col justify-end p-7 pb-28 text-white sm:p-12 sm:pb-28 lg:min-h-[560px] lg:p-16 lg:pb-32">
             <span className="mb-5 w-fit rounded-full bg-[#f04438] px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em]">Live experiences</span>
             <h1 className="max-w-[600px] text-5xl font-semibold leading-[0.98] tracking-[-0.06em] sm:text-6xl lg:text-7xl">{heroIsEuphoria ? "Euphoria Festival 2026" : "Find your next unforgettable night"}</h1>
-            <p className="mt-5 max-w-[430px] text-base leading-7 text-white/72 sm:text-lg">{heroIsEuphoria ? "11–13 December at Avora Resort, Chümoukedima. Music, culture, sports and lifestyle." : "Discover the people, places, and moments worth showing up for."}</p>
+            <p className="mt-5 max-w-[430px] text-base leading-7 text-white/72 sm:text-lg">{heroIsEuphoria ? "27–29 December at Avora Resort, Chümoukedima. Music, culture, sports and lifestyle." : "Discover the people, places, and moments worth showing up for."}</p>
             <Link href={heroIsEuphoria ? "/euphoria-festival-2026" : "/events"} className="mt-7 flex w-fit items-center gap-3 rounded-full bg-[#f04438] px-5 py-3 text-sm font-semibold transition-transform hover:-translate-y-1">{heroIsEuphoria ? "Get Euphoria tickets" : "Explore events"} <ArrowRight className="h-4 w-4" /></Link>
             {heroEvent && <div className="mt-6 flex items-center gap-3 text-xs text-white/75 md:hidden"><span>{formatDate(heroEvent.startDate).full}</span><span className="h-1 w-1 rounded-full bg-white/50" /><span>{heroEvent.location?.city || "Your city"}</span><span className="h-1 w-1 rounded-full bg-white/50" /><span>{lowestPrice(heroEvent)}</span></div>}
           </div>

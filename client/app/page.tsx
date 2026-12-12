@@ -14,9 +14,6 @@ import type { EventsResponse, Event } from "@/types/event"
 import StickyHeroCards from "@/components/StickyHeroCards"
 import { format } from "date-fns"
 import { getNextNuscMatchDate } from "@/lib/nuscHomeMatches"
-import HornbillFestivalShowcase from "@/components/HornbillFestivalShowcase"
-import HeliTaxiPromo from "@/components/HeliTaxiPromo"
-import HornbillMerchPromo from "@/components/HornbillMerchPromo"
 
 type PublicArtist = {
   _id: string
@@ -179,6 +176,12 @@ const getLowestPrice = (ticketTypes: { price: number }[] = []): string => {
   return minPrice === 0 ? 'Free' : `₹${minPrice.toFixed(2)}`;
 };
 
+const isArchivedHornbillPromotion = (event: Pick<Event, "title" | "slug">) => {
+  const label = `${event.title || ""} ${event.slug || ""}`.toLowerCase();
+  return label.includes("heli taxi") || label.includes("merch") ||
+    (label.includes("hornbill") && label.includes("festival"));
+};
+
 const RSVP_WORKSHOP_EVENT_ID = "6ac644e31e7f6f9476b839c0";
 const HORNBILL_SHOWCASE_EVENT_ID = "6ab402a990e6bc7f24d420a2";
 const NUSC_HOME_MATCH_SERIES_ID = "nusc-home-match-series";
@@ -204,11 +207,11 @@ const EUPHORIA_FESTIVAL_ID = "euphoria-festival-2026";
 const EUPHORIA_FESTIVAL: Event = {
   _id: EUPHORIA_FESTIVAL_ID,
   title: "Euphoria Festival 2026",
-  description: "The first-ever festival in Nagaland \u2014 music, culture, sports & lifestyle. 11\u201313 December, Avora Resort, Ch\u00fcmoukedima.",
+  description: "The first-ever festival in Nagaland \u2014 music, culture, sports & lifestyle. 27\u201329 December, Avora Resort, Ch\u00fcmoukedima.",
   banner: "/euphoria/euphoria-poster.jpg",
   category: "Music",
-  startDate: "2026-12-11T10:00:00+05:30",
-  endDate: "2026-12-13T23:00:00+05:30",
+  startDate: "2026-12-27T10:00:00+05:30",
+  endDate: "2026-12-29T23:00:00+05:30",
   location: { address: "Avora Resort, Seitheke Basa", city: "Ch\u00fcmoukedima" },
   ticketTypes: [{ name: "Festival Entry", price: 200, quantity: 1000 }],
   status: "published",
@@ -216,26 +219,9 @@ const EUPHORIA_FESTIVAL: Event = {
   slug: "euphoria-festival-2026",
 };
 
-const HELI_TAXI_2026_ID = "heli-taxi-2026";
-const HELI_TAXI_2026: Event = {
-  _id: HELI_TAXI_2026_ID,
-  title: "Hornbill Heli Taxi 2026",
-  description: "Shuttle flights & aerial joyrides at Hornbill 2026 \u2014 Kohima By Sky, Dzukou Valley By Sky, and the Kohima\u2013Dimapur shuttle. 1\u201310 December.",
-  banner: "/images/HeliTaxii/hero-helicopter.jpg",
-  category: "Other",
-  startDate: "2026-12-01T08:00:00+05:30",
-  endDate: "2026-12-10T16:00:00+05:30",
-  location: { address: "Kohima, Nagaland", city: "Kohima" },
-  ticketTypes: [{ name: "Aerial Joyride", price: 4800, quantity: 100 }],
-  status: "published",
-  isFeatured: true,
-  slug: "heli-taxi-2026",
-};
-
 const getEventHref = (event: { _id: string; title?: string; slug?: string; externalBookingUrl?: string }) => {
   if (String(event._id) === NUSC_HOME_MATCH_SERIES_ID) return "/nusc-home-matches";
-  if (String(event._id) === EUPHORIA_FESTIVAL_ID) return "/euphoria-festival-2026";
-  if (String(event._id) === HELI_TAXI_2026_ID) return "/HeliTaxii/book";
+  if (String(event._id) === EUPHORIA_FESTIVAL_ID || `${event.title || ""} ${event.slug || ""}`.toLowerCase().includes("euphoria")) return "/euphoria-festival-2026";
   if (String(event._id) === RSVP_WORKSHOP_EVENT_ID) return "/events/workshop-rsvp";
   const label = `${event.title || ""} ${event.slug || ""}`.toLowerCase();
   if (label.includes("hornbill") && label.includes("festival") && !label.includes("showcase")) {
@@ -430,7 +416,7 @@ function LegacyHomePage() {
               const isNotExcluded = event._id !== "68dac96e8d5dd14f277d5b1a"
               const isNotCancelled = String(event._id) !== CANCELLED_NUSC_MATCH_ID &&
                 String(event.slug || "").toLowerCase() !== CANCELLED_NUSC_MATCH_SLUG
-              return isUpcoming && isNotExcluded && isNotCancelled
+              return isUpcoming && isNotExcluded && isNotCancelled && !isArchivedHornbillPromotion(event)
             })
             .sort(
               (a, b) =>
@@ -482,7 +468,11 @@ function LegacyHomePage() {
         const data = await response.json()
 
         if (data?.success && Array.isArray(data?.data) && data.data.length > 0) {
-          const images = data.data.map((img: any) => ({
+          const visibleHeroImages = data.data.filter((img: any) => {
+            const label = `${img?.title || ""} ${img?.description || ""} ${img?.url || ""} ${img?.buttonUrl || ""}`.toLowerCase();
+            return !label.includes("hornbill") && !label.includes("merch") && !label.includes("heli taxi");
+          });
+          const images = visibleHeroImages.map((img: any) => ({
             url: resolveImageUrl(img?.url),
             mobileUrl: img?.mobileUrl ? resolveImageUrl(img.mobileUrl) : undefined,
             title: typeof img?.title === "string" ? img.title : "",
@@ -493,7 +483,8 @@ function LegacyHomePage() {
                 ? "/nusc-home-matches#passes"
                 : undefined,
           }))
-          setBackgroundImages(images)
+          if (images.length > 0) setBackgroundImages(images)
+          else setBackgroundImages([{ url: "/images/carausel1.jpg" }, { url: "/images/carausel2.jpg" }, { url: "/images/carausel3.jpg" }])
         } else {
           setBackgroundImages([{ url: "/images/carausel1.jpg" }, { url: "/images/carausel2.jpg" }, { url: "/images/carausel3.jpg" }])
         }
@@ -558,22 +549,13 @@ function LegacyHomePage() {
     const fetchFeatured = async () => {
       setIsLoading(true)
       setError(null)
-      const festivalEvents = events.filter((event) => {
-        const label = `${event.title || ""} ${event.slug || ""}`.toLowerCase()
-        const isFestival = label.includes("hornbill") && label.includes("festival")
-        const is2026 = label.includes("2026") || String(event.startDate || "").startsWith("2026-")
-        const isLegacy = label.includes("showcase") || String(event._id) === HORNBILL_SHOWCASE_EVENT_ID
-        return isFestival && is2026 && !isLegacy
-      })
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
         const response = await fetch(`${apiUrl}/api/events?isFeatured=true&limit=100`)
         if (!response.ok) {
           setFeaturedEvents(uniqueEventsByTitleAndDay([
-            ...festivalEvents,
             NUSC_HOME_MATCH_SERIES,
             EUPHORIA_FESTIVAL,
-            HELI_TAXI_2026,
           ]))
           return
         }
@@ -593,19 +575,15 @@ function LegacyHomePage() {
               new Date(a.startDate).getTime() - new Date(b.startDate).getTime()
           )
         const uniqueRecommendedEvents = uniqueEventsByTitleAndDay([
-          ...festivalEvents,
           ...normalized,
           NUSC_HOME_MATCH_SERIES,
           EUPHORIA_FESTIVAL,
-          HELI_TAXI_2026,
         ])
         setFeaturedEvents(uniqueRecommendedEvents)
       } catch {
         setFeaturedEvents(uniqueEventsByTitleAndDay([
-            ...festivalEvents,
             NUSC_HOME_MATCH_SERIES,
             EUPHORIA_FESTIVAL,
-            HELI_TAXI_2026,
           ]))
       } finally {
         setIsLoading(false)
@@ -864,9 +842,6 @@ function LegacyHomePage() {
     
 
 
-      <HeliTaxiPromo />
-      <HornbillMerchPromo />
-      <HornbillFestivalShowcase />
 
       <section className=" bg-white">
         <div className="container mx-auto px-3 sm:px-4">
