@@ -3,6 +3,7 @@ const Razorpay = require('razorpay');
 const QRCode = require('qrcode');
 const EuphoriaConfig = require('../models/EuphoriaConfig');
 const EuphoriaBooking = require('../models/EuphoriaBooking');
+const Event = require('../models/Event');
 const emailService = require('../services/emailService');
 const { buildEuphoriaTickets, fmtDay } = require('../services/euphoriaTicketPdfService');
 
@@ -47,15 +48,42 @@ async function migratePostponedFestivalBookings() {
   }
 }
 
+async function migratePostponedEuphoriaEventListing() {
+  const candidates = await Event.find({
+    $or: [{ slug: /euphoria/i }, { title: /euphoria/i }],
+  });
+  const oldStartDay = PREVIOUS_FESTIVAL_DAYS[0];
+  const oldEndDay = PREVIOUS_FESTIVAL_DAYS[2];
+  for (const event of candidates) {
+    const startDate = new Date(event.startDate);
+    const endDate = new Date(event.endDate || event.startDate);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) continue;
+    const startDay = startDate.toISOString().slice(0, 10);
+    const endDay = endDate.toISOString().slice(0, 10);
+    if (startDay !== oldStartDay || endDay !== oldEndDay) continue;
+    event.startDate = new Date('2026-12-27T10:00:00+05:30');
+    event.endDate = new Date('2026-12-29T23:00:00+05:30');
+    if (typeof event.description === 'string') {
+      event.description = event.description.replace(/11.{0,2}13 December/g, '27–29 December');
+    }
+    await event.save();
+  }
+}
+
 async function ensureConfig() {
   let config = await EuphoriaConfig.findOne({ key: CONFIG_KEY });
-  if (!config) return EuphoriaConfig.create({ key: CONFIG_KEY });
+  if (!config) {
+    await migratePostponedFestivalBookings();
+    await migratePostponedEuphoriaEventListing();
+    return EuphoriaConfig.create({ key: CONFIG_KEY });
+  }
 
   const currentDays = Array.isArray(config.festivalDays) ? config.festivalDays.map(String) : [];
   const stillOnOriginalDefaults = currentDays.length === PREVIOUS_FESTIVAL_DAYS.length &&
     PREVIOUS_FESTIVAL_DAYS.every((day, index) => currentDays[index] === day);
   if (stillOnOriginalDefaults) {
     await migratePostponedFestivalBookings();
+    await migratePostponedEuphoriaEventListing();
     config.festivalDays = POSTPONED_FESTIVAL_DAYS;
     await config.save();
   }
