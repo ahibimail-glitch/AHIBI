@@ -22,9 +22,43 @@ try {
 
 const isTestKey = () => String(process.env.RAZORPAY_KEY_ID || '').startsWith('rzp_test');
 
+const PREVIOUS_FESTIVAL_DAYS = ['2026-12-11', '2026-12-12', '2026-12-13'];
+const POSTPONED_FESTIVAL_DAYS = ['2026-12-27', '2026-12-28', '2026-12-29'];
+
+async function migratePostponedFestivalBookings() {
+  const dayMap = new Map(PREVIOUS_FESTIVAL_DAYS.map((day, index) => [day, POSTPONED_FESTIVAL_DAYS[index]]));
+  const cursor = EuphoriaBooking.find({ status: { $nin: ['failed', 'refunded'] } }).cursor();
+  for await (const booking of cursor) {
+    const remap = (days) => Array.isArray(days) ? days.map((day) => dayMap.get(String(day)) || String(day)) : [];
+    const entryDays = remap(booking.entry?.days);
+    const campingDays = remap(booking.camping?.days);
+    let changed = JSON.stringify(entryDays) !== JSON.stringify(booking.entry?.days || []) ||
+      JSON.stringify(campingDays) !== JSON.stringify(booking.camping?.days || []);
+    booking.entry.days = entryDays;
+    booking.camping.days = campingDays;
+    for (const ticket of booking.tickets || []) {
+      if (ticket.status === 'active') {
+        const validDays = remap(ticket.validDays);
+        if (JSON.stringify(validDays) !== JSON.stringify(ticket.validDays || [])) changed = true;
+        ticket.validDays = validDays;
+      }
+    }
+    if (changed) await booking.save();
+  }
+}
+
 async function ensureConfig() {
   let config = await EuphoriaConfig.findOne({ key: CONFIG_KEY });
-  if (!config) config = await EuphoriaConfig.create({ key: CONFIG_KEY });
+  if (!config) return EuphoriaConfig.create({ key: CONFIG_KEY });
+
+  const currentDays = Array.isArray(config.festivalDays) ? config.festivalDays.map(String) : [];
+  const stillOnOriginalDefaults = currentDays.length === PREVIOUS_FESTIVAL_DAYS.length &&
+    PREVIOUS_FESTIVAL_DAYS.every((day, index) => currentDays[index] === day);
+  if (stillOnOriginalDefaults) {
+    await migratePostponedFestivalBookings();
+    config.festivalDays = POSTPONED_FESTIVAL_DAYS;
+    await config.save();
+  }
   return config;
 }
 
@@ -125,7 +159,7 @@ async function sendEuphoriaTicketEmail(booking) {
   const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto">`
     + `<div style="background:#e31837;color:#fff;padding:20px 24px;border-radius:10px 10px 0 0">`
     + `<div style="font-size:20px;font-weight:800">EUPHORIA FESTIVAL 2026</div>`
-    + `<div style="font-size:13px;opacity:.9">11\u201313 December \u00b7 Avora Resort, Ch\u00fcmoukedima, Nagaland</div></div>`
+    + `<div style="font-size:13px;opacity:.9">27\u201329 December \u00b7 Avora Resort, Ch\u00fcmoukedima, Nagaland</div></div>`
     + `<div style="border:1px solid #eee;border-top:none;border-radius:0 0 10px 10px;padding:24px">`
     + `<p style="color:#1C1C1C;font-size:15px">Hi ${booking.contact.name}, your tickets are confirmed.</p>`
     + `<table style="width:100%;border-collapse:collapse">${rows}</table>`
