@@ -221,7 +221,7 @@ const EUPHORIA_FESTIVAL: Event = {
 
 const getEventHref = (event: { _id: string; title?: string; slug?: string; externalBookingUrl?: string }) => {
   if (String(event._id) === NUSC_HOME_MATCH_SERIES_ID) return "/nusc-home-matches";
-  if (String(event._id) === EUPHORIA_FESTIVAL_ID) return "/euphoria-festival-2026";
+  if (String(event._id) === EUPHORIA_FESTIVAL_ID || `${event.title || ""} ${event.slug || ""}`.toLowerCase().includes("euphoria")) return "/euphoria-festival-2026";
   if (String(event._id) === RSVP_WORKSHOP_EVENT_ID) return "/events/workshop-rsvp";
   const label = `${event.title || ""} ${event.slug || ""}`.toLowerCase();
   if (label.includes("hornbill") && label.includes("festival") && !label.includes("showcase")) {
