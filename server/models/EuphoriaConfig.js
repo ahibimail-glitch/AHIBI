@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
-// Festival runs 11-13 Dec 2026 (ISO date strings; one shared camping cap).
-const DEFAULT_DAYS = ['2026-12-11', '2026-12-12', '2026-12-13'];
+// Festival runs 27-29 Dec 2026 (ISO date strings; one shared camping cap).
+const DEFAULT_DAYS = ['2026-12-27', '2026-12-28', '2026-12-29'];
 
 const EuphoriaConfigSchema = new mongoose.Schema(
   {
