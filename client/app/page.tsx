@@ -142,7 +142,7 @@ const uniqueEventsByTitleAndDay = (items: Event[]) => {
   return [...unique.values()]
 }
 
-const getRecommendedEventBanner = (event: Event) => {
+const getRecommendedEventBanner = (event: Pick<Event, "banner" | "title" | "slug">) => {
   const matchPoster = getNuscMatchArtwork(event.slug)?.poster;
   if (matchPoster) return matchPoster;
   if (event.banner) return event.banner
