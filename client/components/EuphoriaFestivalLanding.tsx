@@ -44,8 +44,8 @@ export default function EuphoriaFestivalLanding() {
       <Navbar />
       <section className="euphoria-hero" aria-labelledby="euphoria-title">
         <picture className="euphoria-artwork">
-          <source media="(max-width: 760px)" srcSet="/euphoria/euphoria-desktop.jpeg" />
-          <img src="/euphoria/euphoria-mobile.jpeg" alt="Euphoria Festival, 27–29 December 2026 at Avora Resort, Nagaland" fetchPriority="high" />
+          <source media="(max-width: 760px)" srcSet="/euphoria/euphoria-mobile.webp" />
+          <img src="/euphoria/euphoria-desktop.webp" alt="Euphoria Festival, 27–29 December 2026 at Avora Resort, Nagaland" fetchPriority="high" />
         </picture>
         <div className="euphoria-shade" />
         <div className="euphoria-hero-copy">

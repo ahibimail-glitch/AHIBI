@@ -208,7 +208,7 @@ const EUPHORIA_FESTIVAL: Event = {
   _id: EUPHORIA_FESTIVAL_ID,
   title: "Euphoria Festival 2026",
   description: "The first-ever festival in Nagaland \u2014 music, culture, sports & lifestyle. 27\u201329 December, Avora Resort, Ch\u00fcmoukedima.",
-  banner: "/euphoria/euphoria-poster.jpg",
+  banner: "/euphoria/euphoria-mobile.webp",
   category: "Music",
   startDate: "2026-12-27T10:00:00+05:30",
   endDate: "2026-12-29T23:00:00+05:30",
