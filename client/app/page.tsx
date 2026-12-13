@@ -13,7 +13,7 @@ import EventsPreviewPage from "./events-preview/page"
 import type { EventsResponse, Event } from "@/types/event"
 import StickyHeroCards from "@/components/StickyHeroCards"
 import { format } from "date-fns"
-import { getNextNuscMatchDate } from "@/lib/nuscHomeMatches"
+import { getNuscMatchArtwork, getNextNuscMatchDate } from "@/lib/nuscHomeMatches"
 
 type PublicArtist = {
   _id: string
@@ -143,6 +143,8 @@ const uniqueEventsByTitleAndDay = (items: Event[]) => {
 }
 
 const getRecommendedEventBanner = (event: Event) => {
+  const matchPoster = getNuscMatchArtwork(event.slug)?.poster;
+  if (matchPoster) return matchPoster;
   if (event.banner) return event.banner
   const label = `${event.title || ""} ${event.slug || ""}`.toLowerCase()
   if (label.includes("hornbill") && label.includes("festival")) {
@@ -244,7 +246,7 @@ const DailyEventCard = ({ event }: { event: DailyEvent }) => {
       {/* POSTER — match regular event card 2:3 ratio */}
       <div className="relative aspect-[2/3] w-full overflow-hidden">
         <Image
-          src={event.banner || "/placeholder.svg"}
+          src={getRecommendedEventBanner(event)}
           alt={title}
           fill
           sizes="(max-width: 639px) 43vw, 20vw"
@@ -1059,7 +1061,7 @@ function LegacyHomePage() {
                     <Card className="group h-full overflow-hidden rounded-lg bg-white border border-gray-200 transition-shadow hover:shadow-lg">
                       <div className="relative aspect-[2/3] w-full overflow-hidden">
                         <Image
-                          src={event.banner || "/placeholder.svg"}
+                          src={getRecommendedEventBanner(event)}
                           alt={event.title}
                           fill
                           sizes="(max-width: 639px) 43vw, 20vw"
@@ -1093,7 +1095,7 @@ function LegacyHomePage() {
                   <Card className="group overflow-hidden rounded-lg bg-white border border-gray-200 transition-shadow hover:shadow-lg">
                     <div className="relative aspect-[2/3] w-full overflow-hidden">
                       <Image
-                        src={event.banner || "/placeholder.svg"}
+                        src={getRecommendedEventBanner(event)}
                         alt={event.title}
                         fill
                         sizes="20vw"
@@ -1170,7 +1172,7 @@ function LegacyHomePage() {
                   <Card className="group overflow-hidden rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 transition-all duration-300 hover:scale-105 hover:bg-white/15 hover:shadow-2xl hover:shadow-green-500/25">
                     <div className="relative aspect-[2/3] w-full overflow-hidden rounded-t-xl">
                       <Image
-                        src={event.banner || "/placeholder.svg"}
+                        src={getRecommendedEventBanner(event)}
                         alt={event.title}
                         fill
                         sizes="20vw"
@@ -1220,7 +1222,7 @@ function LegacyHomePage() {
                   <Card className="group overflow-hidden rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 transition-all duration-300 hover:scale-105 hover:bg-white/15 hover:shadow-2xl hover:shadow-yellow-500/25">
                     <div className="relative aspect-[2/3] w-full overflow-hidden rounded-t-xl">
                       <Image
-                        src={event.banner || "/placeholder.svg"}
+                        src={getRecommendedEventBanner(event)}
                         alt={event.title}
                         fill
                         sizes="20vw"

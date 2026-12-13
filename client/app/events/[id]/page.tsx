@@ -39,7 +39,7 @@ import Navbar from "@/app/Navbar";
 import Footer from "@/app/Footer";
 import WorkshopRsvp from "@/components/WorkshopRsvp";
 import { trackBookingStarted, trackEventView } from "@/lib/analytics/google-analytics";
-import { getNuscMatchDateFromSlug, getNuscMatchPassSelectionUrl, isNuscVenueOnlyMatch, isNuscVenueOnlyMatchday } from "@/lib/nuscHomeMatches";
+import { getNuscMatchArtwork, getNuscMatchDateFromSlug, getNuscMatchPassSelectionUrl, isNuscVenueOnlyMatch, isNuscVenueOnlyMatchday } from "@/lib/nuscHomeMatches";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -209,6 +209,8 @@ export default function EventDetailPage({ params }: EventDetailPageProps) {
 
   const getEventImage = (e: any) => {
     if (e?.slug === "nusc-home-match-20261114") return "/images/match-1.jpeg";
+    const matchPoster = getNuscMatchArtwork(e?.slug)?.poster;
+    if (matchPoster) return matchPoster;
     const url = e?.banner || e?.coverImage || "";
     if (!url) return "/placeholder.svg";
     if (url.startsWith("http://") || url.startsWith("https://")) return url;
@@ -455,6 +457,7 @@ export default function EventDetailPage({ params }: EventDetailPageProps) {
   const startDT = formatDateTime(event.startDate);
   const endDT = event.endDate ? formatDateTime(event.endDate) : null;
   const timeRange = endDT ? `${startDT.time} – ${endDT.time}` : `${startDT.time} Onwards`;
+  const nuscMatchArtwork = getNuscMatchArtwork(event.slug);
 
   const priceRange = (() => {
     if (event.isFreeEvent) return "Free";
@@ -528,14 +531,21 @@ export default function EventDetailPage({ params }: EventDetailPageProps) {
 
 
               {/* Banner */}
-              <div className="relative w-full aspect-video rounded-2xl overflow-hidden">
-                <Image
-                  src={event.slug === "nusc-home-match-20261114" ? "/images/match-2.jpeg" : event.coverImage || event.banner || "/placeholder.svg"}
-                  alt={event.slug === "nusc-home-match-20261114" ? "NUSC vs Gokulam Kerala FC at Chümoukedima Football Stadium on 14 November 2026" : event.title}
-                  fill
-                  className="object-cover"
-                  priority
-                />
+              <div className={`relative w-full ${nuscMatchArtwork ? "aspect-[2/3] sm:aspect-video" : "aspect-video"} rounded-2xl overflow-hidden`}>
+                {nuscMatchArtwork ? (
+                  <picture className="absolute inset-0 block">
+                    <source media="(min-width: 640px)" srcSet={nuscMatchArtwork.banner} />
+                    <Image src={nuscMatchArtwork.poster} alt={event.title} fill sizes="(max-width: 639px) 100vw, 66vw" className="object-cover" priority />
+                  </picture>
+                ) : (
+                  <Image
+                    src={event.slug === "nusc-home-match-20261114" ? "/images/match-2.jpeg" : event.coverImage || event.banner || "/placeholder.svg"}
+                    alt={event.slug === "nusc-home-match-20261114" ? "NUSC vs Gokulam Kerala FC at Chümoukedima Football Stadium on 14 November 2026" : event.title}
+                    fill
+                    className="object-cover"
+                    priority
+                  />
+                )}
               </div>
 
             </div>
