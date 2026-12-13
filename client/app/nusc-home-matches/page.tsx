@@ -482,7 +482,7 @@ export default function NuscHomeMatchesPage() {
                 Match tickets <Ticket className="h-4 w-4" />
               </a>
             </div>
-            <div className="relative mx-auto mt-8 w-full max-w-[370px] sm:max-w-[440px] lg:hidden">
+            <div className="relative mx-auto mt-8 w-full max-w-[440px] lg:hidden">
               <div className={`relative ${nextMatch.date === "2026-12-15" ? "aspect-[2/3]" : "aspect-video"} overflow-hidden rounded-2xl border border-white/20 shadow-2xl shadow-black/50`}>
                 <Image src={nextMatch.date === "2026-12-15" ? "/images/nusc-home-match-20261215-poster.webp" : "/images/nusc-home-match-series.svg"} alt={nextMatch.date === "2026-12-15" ? "NUSC vs Sreenidi Deccan FC, 15 December 2026" : "NUSC home fixtures"} fill priority sizes="(max-width: 640px) calc(100vw - 40px), 440px" className={nextMatch.date === "2026-12-15" ? "object-contain" : "object-cover"} />
               </div>
@@ -494,14 +494,10 @@ export default function NuscHomeMatchesPage() {
             </div>
           </div>
 
-          <div className="relative mx-auto hidden w-full max-w-[370px] lg:block">
+          <div className="relative mx-auto hidden w-full max-w-2xl lg:block">
             <div className="absolute -inset-5 rounded-[2rem] border border-white/10" />
             <div className={`relative ${nextMatch.date === "2026-12-15" ? "aspect-video" : "aspect-[2/3]"} overflow-hidden rounded-2xl border border-white/20 shadow-2xl shadow-black/50`}>
-              <Image src={nextMatch.date === "2026-12-15" ? "/images/nusc-home-match-20261215-banner.webp" : "/images/nusc-home-match-series.svg"} alt={nextMatch.date === "2026-12-15" ? "NUSC vs Sreenidi Deccan FC, 15 December 2026" : "NUSC home fixtures"} fill priority sizes="370px" className={nextMatch.date === "2026-12-15" ? "object-contain" : "object-cover"} />
-            </div>
-            <div className="absolute -bottom-5 -left-8 rounded-xl border border-white/10 bg-[#101e16]/95 px-5 py-4 shadow-xl backdrop-blur">
-              <p className="text-[10px] font-bold uppercase tracking-[.2em] text-white/50">Next home match</p>
-              <p className="mt-1 text-lg font-bold">vs {nextMatch.opponent} <span className="text-[#ff3347]">· {nextMatch.time}</span></p>
+              <Image src={nextMatch.date === "2026-12-15" ? "/images/nusc-home-match-20261215-banner.webp" : "/images/nusc-home-match-series.svg"} alt={nextMatch.date === "2026-12-15" ? "NUSC vs Sreenidi Deccan FC, 15 December 2026" : "NUSC home fixtures"} fill priority sizes="(max-width: 1280px) 50vw, 640px" className={nextMatch.date === "2026-12-15" ? "object-contain" : "object-cover"} />
             </div>
           </div>
         </div>
