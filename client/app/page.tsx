@@ -13,7 +13,7 @@ import EventsPreviewPage from "./events-preview/page"
 import type { EventsResponse, Event } from "@/types/event"
 import StickyHeroCards from "@/components/StickyHeroCards"
 import { format } from "date-fns"
-import { getNuscMatchArtwork, getNextNuscMatchDate } from "@/lib/nuscHomeMatches"
+import { getNuscMatchArtwork, getNuscMatchSlug, getNextNuscMatchDate } from "@/lib/nuscHomeMatches"
 
 type PublicArtist = {
   _id: string
@@ -143,7 +143,12 @@ const uniqueEventsByTitleAndDay = (items: Event[]) => {
 }
 
 const getRecommendedEventBanner = (event: Pick<Event, "banner" | "title" | "slug">) => {
-  const matchPoster = getNuscMatchArtwork(event.slug)?.poster;
+  // The homepage's NUSC series card uses a stable series slug, so resolve its poster
+  // from the next fixture date. Individual match cards still use their own exact slug.
+  const matchSlug = event.slug === "nusc-home-matches"
+    ? getNuscMatchSlug(getNextNuscMatchDate())
+    : event.slug;
+  const matchPoster = getNuscMatchArtwork(matchSlug)?.poster;
   if (matchPoster) return matchPoster;
   if (event.banner) return event.banner
   const label = `${event.title || ""} ${event.slug || ""}`.toLowerCase()
