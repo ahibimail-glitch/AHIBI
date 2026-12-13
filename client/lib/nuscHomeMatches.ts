@@ -60,6 +60,16 @@ export function getNuscMatchDateFromSlug(slug?: string) {
   return date ? normalizeNuscMatchDate(date) : null;
 }
 
+export const NUSC_DEC_15_MATCH_SLUG = "nusc-home-match-20261215";
+
+export function getNuscMatchArtwork(slug?: string) {
+  if (slug !== NUSC_DEC_15_MATCH_SLUG) return null;
+  return {
+    poster: "/images/nusc-home-match-20261215-poster.webp",
+    banner: "/images/nusc-home-match-20261215-banner.webp",
+  } as const;
+}
+
 export function getNuscMatchPassSelectionUrl(
   matchDates: string | readonly string[],
   passId = "general-single",

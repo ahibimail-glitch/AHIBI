@@ -27,6 +27,7 @@ import Link from "next/link";
 import Navbar from "../Navbar";
 import Footer from "../Footer";
 import { Event, EventsResponse } from "@/types/event";
+import { getNuscMatchArtwork } from "@/lib/nuscHomeMatches";
 import {
   EVENTS_HERO_IMAGE_WIDTH,
   EVENTS_HERO_IMAGE_HEIGHT,
@@ -139,7 +140,7 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
       {/* Poster — fixed 2:3 so all event cards match (standard Ahibi poster ratio) */}
       <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl bg-gray-100 shadow-sm">
         <Image
-          src={event.banner || "/placeholder.svg"}
+          src={getNuscMatchArtwork(event.slug)?.poster || event.banner || "/placeholder.svg"}
           alt={event.title}
           fill
           sizes="(max-width: 640px) 50vw, 20vw"
