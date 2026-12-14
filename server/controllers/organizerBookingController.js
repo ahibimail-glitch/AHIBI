@@ -11,6 +11,7 @@ const {
   toDateKey,
 } = require('../utils/artistScheduleUtils');
 const whatsappService = require('../services/whatsappService');
+const emailService = require('../services/emailService');
 
 
 const getRequesterRole = (req) => (req.user?.role === 'organizer' ? 'organizer' : 'user');
@@ -23,6 +24,36 @@ const getFrontendUrl = () => (process.env.FRONTEND_URL || 'https://www.ahibi.in'
 const formatBookingDate = (date) => {
   if (!date) return 'Date TBA';
   return new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+const queueArtistBookingEmail = (label, payload) => {
+  Promise.resolve()
+    .then(() => emailService.sendArtistBookingNotification(payload))
+    .then((result) => {
+      if (result?.success === false) {
+        console.error(`[Artist Booking] ${label} email failed:`, result.error || result.message);
+        return;
+      }
+      console.log(`[Artist Booking] ${label} email sent`);
+    })
+    .catch((error) => console.error(`[Artist Booking] ${label} email error:`, error?.message || error));
+};
+const notifyArtistByEmail = async ({ booking, subject, heading, message }) => {
+  try {
+    const artist = await Artist.findById(booking.artist).select('name email');
+    if (!artist?.email) return;
+    queueArtistBookingEmail('status update to artist', {
+      to: artist.email,
+      recipientName: artist.name || 'there',
+      subject,
+      heading,
+      message,
+      booking,
+      actionUrl: `${getFrontendUrl()}/artist/chat/${booking._id}`,
+      actionLabel: 'View booking',
+    });
+  } catch (error) {
+    console.error('[Artist Booking] Artist email lookup failed:', error?.message || error);
+  }
 };
 
 /**
@@ -359,6 +390,34 @@ exports.createBookingRequest = async (req, res) => {
 
     await booking.save();
 
+    const requesterName = req.user?.companyName || req.user?.name || req.user?.email || getRequesterLabel(req);
+    const requesterUrl = getRequesterRole(req) === 'organizer'
+      ? `${getFrontendUrl()}/organizer/chat/${booking._id}`
+      : `${getFrontendUrl()}/profile/artist-bookings/${booking._id}`;
+
+    queueArtistBookingEmail('new request to artist', {
+      to: artist?.email,
+      recipientName: artist?.name,
+      subject: 'New artist booking request on Ahibi',
+      heading: 'You have a new booking request',
+      message: `${requesterName} has requested to book you for ${event.name || 'an event'}. Review the event details and respond in Ahibi.`,
+      booking,
+      actionUrl: `${getFrontendUrl()}/artist/chat/${booking._id}`,
+      actionLabel: 'Review booking request',
+    });
+
+    queueArtistBookingEmail('request confirmation to requester', {
+      to: req.user?.email,
+      recipientName: req.user?.name || req.user?.companyName || 'there',
+      subject: 'Your artist booking request was sent',
+      heading: 'Booking request sent',
+      message: `Your request to book ${artist?.name || 'this artist'} for ${event.name || 'your event'} was sent. We will email you when the artist responds.`,
+      booking,
+      actionUrl: requesterUrl,
+      actionLabel: 'View booking request',
+    });
+
+
     // Notify artist via approved WhatsApp template (non-blocking)
     try {
       if (artist?.phone) {
@@ -384,7 +443,6 @@ exports.createBookingRequest = async (req, res) => {
     } catch (notifyError) {
       console.error('[Artist Booking] WhatsApp artist request notify error:', notifyError?.message || notifyError);
     }
-
     // Populate the booking with artist and organizer details
     const populatedBooking = await ArtistBooking.findById(booking._id)
       .populate('artist', 'name email phone')
@@ -547,6 +605,13 @@ exports.acceptCounterOffer = async (req, res) => {
 
     await booking.save();
 
+    notifyArtistByEmail({
+      booking,
+      subject: 'Your artist counter offer was accepted',
+      heading: 'The requester accepted your counter offer',
+      message: 'The requester accepted your counter offer. Open the booking to review the confirmed details.',
+    });
+
     return ApiResponse.success(res, 'Counter offer accepted successfully', {
       booking
     });
@@ -591,6 +656,13 @@ exports.rejectCounterOffer = async (req, res) => {
     });
 
     await booking.save();
+
+    notifyArtistByEmail({
+      booking,
+      subject: 'Your artist counter offer was declined',
+      heading: 'The requester declined your counter offer',
+      message: reason || 'The requester declined your counter offer.',
+    });
 
     return ApiResponse.success(res, 'Counter offer rejected successfully', {
       booking
@@ -660,6 +732,13 @@ exports.cancelBooking = async (req, res) => {
     }
 
     await booking.save();
+
+    notifyArtistByEmail({
+      booking,
+      subject: 'An artist booking was cancelled',
+      heading: 'The requester cancelled the booking',
+      message: reason || 'The requester cancelled this artist booking.',
+    });
 
     return ApiResponse.success(res, 'Booking cancelled successfully', {
       booking
