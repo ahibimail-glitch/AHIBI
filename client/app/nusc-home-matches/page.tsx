@@ -9,9 +9,13 @@ import Footer from "@/app/Footer";
 import type { Event, EventsResponse } from "@/types/event";
 import { getNextNuscMatch, getNuscMatchSlug, isNuscVenueOnlyMatch, isNuscVenueOnlyMatchday, normalizeNuscMatchDate, normalizeNuscMatchDates, NUSC_HOME_MATCHES, NUSC_HOME_MATCHES_CHRONOLOGICAL, NUSC_MATCH_EVENT_SLUG_PREFIX } from "@/lib/nuscHomeMatches";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-const HIDDEN_COMPLETED_NUSC_MATCH_DATES = new Set(["2026-11-14"]);
+const EXPLICITLY_HIDDEN_NUSC_MATCH_DATES = new Set(["2026-11-14"]);
+const isCompletedNuscMatchDate = (date: string) => {
+  const todayInIndia = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  return date < todayInIndia || EXPLICITLY_HIDDEN_NUSC_MATCH_DATES.has(date);
+};
 const SELECTABLE_NUSC_MATCHES = NUSC_HOME_MATCHES_CHRONOLOGICAL.filter(
-  (match) => !HIDDEN_COMPLETED_NUSC_MATCH_DATES.has(match.date),
+  (match) => !isCompletedNuscMatchDate(match.date),
 );
 
 type PassCategory = "single-match" | "season";
@@ -212,7 +216,7 @@ export default function NuscHomeMatchesPage() {
   const toggleMatchDate = (matchDate: string, checked: boolean) => {
     setSelectedMatchDates((dates) => {
       if (!checked) return dates.filter((date) => date !== matchDate);
-      if (HIDDEN_COMPLETED_NUSC_MATCH_DATES.has(matchDate)) return dates;
+      if (isCompletedNuscMatchDate(matchDate)) return dates;
       if (isNuscVenueOnlyMatch(matchDate)) return dates;
       if (selectedPass === "suite-single-match") return [matchDate];
       return dates.includes(matchDate) ? dates : [...dates, matchDate];
@@ -304,7 +308,7 @@ export default function NuscHomeMatchesPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const dates = normalizeNuscMatchDates((params.get("continueDates") || "").split(","))
-      .filter((date) => !HIDDEN_COMPLETED_NUSC_MATCH_DATES.has(date));
+      .filter((date) => !isCompletedNuscMatchDate(date));
     const passId = params.get("nuscPass");
     const validPass = SINGLE_MATCH_PASSES.some((pass) => pass.id === passId);
     const completedCount = Number.parseInt(params.get("nuscCompletedCount") || "0", 10);
