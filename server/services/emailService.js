@@ -3,6 +3,28 @@ const path = require('path');
 const nodemailer = require('nodemailer');
 
 const AHIBI_LOGO_CID = 'ahibi-logo@ahibi';
+function escapeArtistBookingHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[character]));
+}
+
+function formatArtistBookingEmailDate(value) {
+  if (!value) return 'Date TBA';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Date TBA';
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function formatArtistBookingEmailVenue(value) {
+  if (typeof value === 'string') return value || 'Venue TBA';
+  if (!value || typeof value !== 'object') return 'Venue TBA';
+  return [value.name, value.address, value.city, value.state].filter(Boolean).join(', ') || 'Venue TBA';
+}
 
 function resolveLogoAttachment() {
   const candidates = [
@@ -1414,6 +1436,91 @@ class EmailService {
       ...(logoAttachment ? { attachments: [logoAttachment] } : {}),
     });
   }
+
+  /**
+   * Send an artist booking lifecycle notification.
+   * @param {Object} options
+   * @returns {Promise<Object>} Send result
+   */
+  async sendArtistBookingNotification({
+    to,
+    recipientName,
+    subject,
+    heading,
+    message,
+    booking,
+    actionUrl,
+    actionLabel = 'View booking',
+  }) {
+    if (!to) return { success: false, error: 'Recipient email not provided' };
+
+    const event = booking?.event || {};
+    const bookingDetails = booking?.booking || {};
+    const amount = booking?.communication?.counterOffer?.amount
+      ?? bookingDetails.finalAmount
+      ?? bookingDetails.requestedAmount;
+    const amountText = amount === undefined || amount === null
+      ? 'To be discussed'
+      : `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(Number(amount))}`;
+    const eventDate = formatArtistBookingEmailDate(event.date);
+    const eventTime = [event.startTime, event.endTime].filter(Boolean).join(' - ') || 'Time TBA';
+    const venue = formatArtistBookingEmailVenue(event.venue);
+    const bookingRef = booking?._id ? String(booking._id) : 'See your Ahibi dashboard';
+    const safeName = escapeArtistBookingHtml(recipientName || 'there');
+    const safeHeading = escapeArtistBookingHtml(heading || 'Artist booking update');
+    const safeMessage = escapeArtistBookingHtml(message || '').replace(/\n/g, '<br>');
+    const safeEventName = escapeArtistBookingHtml(event.name || 'Artist booking');
+    const safeEventDate = escapeArtistBookingHtml(eventDate);
+    const safeEventTime = escapeArtistBookingHtml(eventTime);
+    const safeVenue = escapeArtistBookingHtml(venue);
+    const safeAmount = escapeArtistBookingHtml(amountText);
+    const safeBookingRef = escapeArtistBookingHtml(bookingRef);
+    const safeStatus = escapeArtistBookingHtml(bookingDetails.status || 'pending');
+    const safeActionUrl = actionUrl ? escapeArtistBookingHtml(actionUrl) : '';
+    const safeActionLabel = escapeArtistBookingHtml(actionLabel);
+
+    const text = [
+      `Hi ${recipientName || 'there'},`,
+      '',
+      message || '',
+      '',
+      `Event: ${event.name || 'Artist booking'}`,
+      `Date: ${eventDate}`,
+      `Time: ${eventTime}`,
+      `Venue: ${venue}`,
+      `Offer: ${amountText}`,
+      `Status: ${bookingDetails.status || 'pending'}`,
+      `Booking reference: ${bookingRef}`,
+      actionUrl ? `${actionLabel}: ${actionUrl}` : '',
+      '',
+      'Ahibi',
+    ].filter(Boolean).join('\n');
+
+    const html = `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#17211b;">
+        <div style="border-bottom:1px solid #e5e9e6;padding-bottom:16px;margin-bottom:24px;">
+          <strong style="font-size:20px;color:#d51f34;">Ahibi</strong>
+        </div>
+        <h1 style="font-size:24px;margin:0 0 16px;color:#17211b;">${safeHeading}</h1>
+        <p style="font-size:15px;line-height:1.6;">Hi ${safeName},</p>
+        <p style="font-size:15px;line-height:1.6;">${safeMessage}</p>
+        <div style="background:#f6f8f6;border:1px solid #e5e9e6;border-radius:10px;padding:16px;margin:20px 0;">
+          <p style="margin:0 0 10px;"><strong>Event:</strong> ${safeEventName}</p>
+          <p style="margin:0 0 10px;"><strong>Date:</strong> ${safeEventDate}</p>
+          <p style="margin:0 0 10px;"><strong>Time:</strong> ${safeEventTime}</p>
+          <p style="margin:0 0 10px;"><strong>Venue:</strong> ${safeVenue}</p>
+          <p style="margin:0 0 10px;"><strong>Offer:</strong> ${safeAmount}</p>
+          <p style="margin:0 0 10px;"><strong>Status:</strong> ${safeStatus}</p>
+          <p style="margin:0;"><strong>Booking reference:</strong> ${safeBookingRef}</p>
+        </div>
+        ${actionUrl ? `<p style="margin:24px 0;"><a href="${safeActionUrl}" style="display:inline-block;background:#d51f34;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:700;">${safeActionLabel}</a></p>` : ''}
+        <p style="font-size:13px;color:#68736c;line-height:1.5;">You can also review this booking in your Ahibi account.</p>
+      </div>
+    `;
+
+    return this.sendMail({ to, subject, text, html });
+  }
+
 }
 
 module.exports = new EmailService();

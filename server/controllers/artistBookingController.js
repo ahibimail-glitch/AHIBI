@@ -6,8 +6,21 @@ const ArtistAvailability = require('../models/ArtistAvailability');
 const ApiResponse = require('../utils/apiResponse');
 const { validationResult } = require('express-validator');
 const whatsappService = require('../services/whatsappService');
+const emailService = require('../services/emailService');
 
 const getFrontendUrl = () => (process.env.FRONTEND_URL || 'https://www.ahibi.in').replace(/\/$/, '');
+const queueArtistBookingEmail = (label, payload) => {
+  Promise.resolve()
+    .then(() => emailService.sendArtistBookingNotification(payload))
+    .then((result) => {
+      if (result?.success === false) {
+        console.error(`[Artist Booking] ${label} email failed:`, result.error || result.message);
+        return;
+      }
+      console.log(`[Artist Booking] ${label} email sent`);
+    })
+    .catch((error) => console.error(`[Artist Booking] ${label} email error:`, error?.message || error));
+};
 
 const formatArtistBookingDate = (date) => {
   if (!date) return 'Date TBA';
@@ -18,12 +31,35 @@ const formatArtistBookingDate = (date) => {
   });
 };
 
-const sendArtistBookingConfirmedToOrganizer = async ({ booking, statusLabel }) => {
+const sendArtistBookingConfirmedToOrganizer = async ({
+  booking,
+  statusLabel,
+  subject = 'Artist booking update',
+  heading = 'Your booking has been updated',
+  message = statusLabel || 'There is an update to your artist booking.',
+  sendWhatsApp = true,
+}) => {
   try {
     const requester = booking.organizer
       ? await Organizer.findById(booking.organizer).select('name email phone')
       : await User.findById(booking.customer).select('name email phone');
-    if (!requester?.phone) return;
+
+    if (!requester) return;
+
+    queueArtistBookingEmail('status update to requester', {
+      to: requester.email,
+      recipientName: requester.name || requester.email || 'there',
+      subject,
+      heading,
+      message,
+      booking,
+      actionUrl: booking.organizer
+        ? `${getFrontendUrl()}/organizer/chat/${booking._id}`
+        : `${getFrontendUrl()}/profile/artist-bookings/${booking._id}`,
+      actionLabel: 'View booking',
+    });
+
+    if (!sendWhatsApp || !requester.phone) return;
 
     whatsappService
       .sendBookingConfirmedTemplate({
@@ -48,7 +84,7 @@ const sendArtistBookingConfirmedToOrganizer = async ({ booking, statusLabel }) =
       })
       .catch((notifyError) => console.error('[Artist Booking] WhatsApp notify error:', notifyError?.message || notifyError));
   } catch (notifyError) {
-    console.error('[Artist Booking] WhatsApp notify setup error:', notifyError?.message || notifyError);
+    console.error('[Artist Booking] Booking notification setup error:', notifyError?.message || notifyError);
   }
 };
 
@@ -218,7 +254,10 @@ exports.acceptBooking = async (req, res) => {
 
     sendArtistBookingConfirmedToOrganizer({
       booking,
-      statusLabel: 'Artist accepted'
+      statusLabel: 'Artist accepted',
+      subject: 'Your artist booking request was accepted',
+      heading: 'The artist accepted your request',
+      message: 'Good news — the artist accepted your booking request.',
     });
 
     return ApiResponse.success(res, 'Booking accepted successfully', {
@@ -264,6 +303,15 @@ exports.declineBooking = async (req, res) => {
     });
 
     await booking.save();
+
+    sendArtistBookingConfirmedToOrganizer({
+      booking,
+      statusLabel: 'Artist declined',
+      subject: 'Your artist booking request was declined',
+      heading: 'The artist declined your request',
+      message: reason || 'The artist is unable to accept this booking request.',
+      sendWhatsApp: false,
+    });
 
     return ApiResponse.success(res, 'Booking declined successfully', {
       booking
@@ -318,6 +366,18 @@ exports.sendCounterOffer = async (req, res) => {
     });
 
     await booking.save();
+
+    sendArtistBookingConfirmedToOrganizer({
+      booking,
+      statusLabel: 'Artist sent a counter offer',
+      subject: 'You received an artist counter offer',
+      heading: 'The artist sent a counter offer',
+      message: [
+        `The artist proposed ₹${Number(amount).toLocaleString('en-IN')} for this booking.`,
+        message,
+      ].filter(Boolean).join(' '),
+      sendWhatsApp: false,
+    });
 
     return ApiResponse.success(res, 'Counter offer sent successfully', {
       booking
@@ -522,7 +582,13 @@ exports.setFinalPrice = async (req, res) => {
 
     sendArtistBookingConfirmedToOrganizer({
       booking,
-      statusLabel: `Final price Rs ${finalAmount}`
+      statusLabel: `Final price Rs ${finalAmount}`,
+      subject: 'The artist confirmed the final booking price',
+      heading: 'The final price is confirmed',
+      message: [
+        `The artist confirmed a final price of ₹${Number(finalAmount).toLocaleString('en-IN')}.`,
+        message,
+      ].filter(Boolean).join(' '),
     });
 
     return ApiResponse.success(res, 'Final price set successfully', {
