@@ -186,6 +186,9 @@ const NUSC_PASS_TICKET_TYPES: Record<string, string> = {
   "suite-box-single": "United Suite — Full Box",
 };
 
+const isIndividualNuscMatchPass = (passId: string | null | undefined) =>
+  passId === "general-single" || passId === "premium-single" || passId === "suite-single";
+
 export default function NuscHomeMatchesPage() {
   const [matchEvents, setMatchEvents] = useState<Record<string, Event>>({});
   const venueOnlyMatchday = isNuscVenueOnlyMatchday();
@@ -208,6 +211,10 @@ export default function NuscHomeMatchesPage() {
   const [selectedPass, setSelectedPass] = useState<string | null>(null);
   const [hasReachedOriginalCheckout, setHasReachedOriginalCheckout] = useState(false);
   const [selectedMatchDates, setSelectedMatchDates] = useState<string[]>([]);
+  const isOnlineSoldOutForDate = (date: string, ticketName: string) => {
+    const ticket = matchEvents[getNuscMatchSlug(date)]?.ticketTypes?.find((item) => item.name === ticketName);
+    return !!ticket && !ticket.venueSalesOnly && (ticket.quantity > 0 || (ticket.sold || 0) > 0) && ticket.quantity <= (ticket.sold || 0);
+  };
   const [seasonPassQuantity, setSeasonPassQuantity] = useState(1);
   const [seasonPassZone, setSeasonPassZone] = useState<GeneralZone | "">("");
   const shouldScrollToPassOptions = useRef(false);
@@ -393,7 +400,7 @@ export default function NuscHomeMatchesPage() {
     const event = matchEvents[getNuscMatchSlug(matchDate)];
     const ticket = event?.ticketTypes?.find((item) => item.name === passName);
     if (!ticket) return "Unavailable";
-    if (ticket.venueSalesOnly) return venueOnlyMatchday ? "Tickets at venue" : "Online sales closed";
+    if (ticket.venueSalesOnly) return venueOnlyMatchday && passName === NUSC_PASS_TICKET_TYPES["suite-single"] ? "Tickets at venue" : "Online sales closed";
     if (isPassPausedForDate(matchDate, passName)) return "Sold out";
 
     const remaining = Math.max(0, Number(ticket.quantity || 0) - Number(ticket.sold || 0));
@@ -438,10 +445,10 @@ export default function NuscHomeMatchesPage() {
               <span
                 key={match.date}
                 className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] leading-4 ${soldOut || unavailable || venueOnly ? "bg-[#f3eeee] text-[#8a4b50]" : "bg-[#eef4ec] text-[#31533c]"}`}
-                aria-label={`${match.label}: ${isSingleSeat ? "seats" : "boxes"} ${venueOnly ? "tickets available at the venue" : soldOut ? "sold out" : availability}`}
+                aria-label={`${match.label}: ${isSingleSeat ? "seats" : "boxes"} ${venueOnly ? (isSingleSeat && venueOnlyMatchday ? "check tickets at venue" : "online sales closed") : soldOut ? (isSingleSeat ? "online unavailable, check tickets at venue" : "sold out") : availability}`}
               >
                 <span className="font-medium">{Number(dayNumber)} {month}</span>
-                <span>{venueOnly ? (venueOnlyMatchday ? "At venue" : "Sales closed") : soldOut ? "Sold out" : availability}</span>
+                <span>{venueOnly ? (venueOnlyMatchday && isSingleSeat ? "At venue" : "Sales closed") : soldOut ? (isSingleSeat ? (isPassPausedForDate(match.date, ticketName) ? "Online paused · Check tickets at venue" : "Sold out online · Check tickets at venue") : "Sold out") : availability}</span>
               </span>
             );
           })}
@@ -680,6 +687,9 @@ export default function NuscHomeMatchesPage() {
                 : [];
               const passUnavailableForSelection = selectedMatchDates.length > 0 &&
                 pausedSelectedDates.length === selectedMatchDates.length;
+              const individualSoldOut = passCategory === "single-match" && isIndividualNuscMatchPass(pass.id) &&
+                !!passTicketName && selectedMatchDates.length > 0 && matchAvailabilityState === "ready" &&
+                selectedMatchDates.every((date) => isOnlineSoldOutForDate(date, passTicketName));
               return (
               <button key={pass.id} type="button" aria-pressed={selected} disabled={passCategory === "single-match" && (pauseStatus.status !== "ready" || passUnavailableForSelection)} onClick={() => {
                 if (passCategory === "single-match" && passUnavailableForSelection) return;
@@ -688,13 +698,13 @@ export default function NuscHomeMatchesPage() {
               }} className={`group flex h-full min-h-0 flex-col rounded-2xl border p-5 text-left transition sm:min-h-[290px] sm:p-6 ${selected ? "border-[#d41e32] bg-[#fff8f8] shadow-[0_12px_35px_rgba(212,30,50,0.12)] ring-1 ring-[#d41e32]" : "border-[#dfe4de] bg-white hover:-translate-y-1 hover:border-[#b8c3b8] hover:shadow-lg"}`}>
                   <span className="flex w-full items-start justify-between gap-3">
                     <span className="text-lg font-bold leading-6 text-[#151b16]">{pass.name}</span>
-                    {passUnavailableForSelection && <span className="rounded-full bg-[#f3eeee] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-[#8a2632]">Sold out</span>}
+                    {(passUnavailableForSelection || individualSoldOut) && <span className="rounded-full bg-[#f3eeee] px-2.5 py-1 text-[10px] font-extrabold tracking-wide text-[#8a2632]">{passCategory === "single-match" && isIndividualNuscMatchPass(pass.id) ? (passUnavailableForSelection ? "Online paused · Check tickets at venue" : "Sold out online · Check tickets at venue") : "Sold out"}</span>}
                     <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${selected ? "border-[#d41e32] bg-[#d41e32]" : "border-[#c8d0c8]"}`} aria-hidden="true">{selected && <span className="h-2 w-2 rounded-full bg-white" />}</span>
                   </span>
                   {"actualPrice" in pass && <span className="mt-5 text-lg font-bold text-[#111713]">Ticket price: {pass.actualPrice}</span>}
                   <span className="mt-1 text-sm font-medium text-[#69716a]">{pass.detail}</span>
                   {pass.id === "suite-single-match" && <span className={`mt-3 inline-flex w-fit rounded-full px-2.5 py-1 text-xs font-bold ${singleMatchAvailable ? "bg-[#eef4ec] text-[#31533c]" : singleMatchAvailability === "Checking…" ? "bg-[#eef1ec] text-[#5f675f]" : "bg-[#f3eeee] text-[#8a4b50]"}`}>{singleMatchAvailabilityLabel}</span>}
-                  {passUnavailableForSelection && <span className="mt-2 text-xs font-semibold text-[#8a2632]">This pass is paused for the selected match.</span>}
+                  {passUnavailableForSelection && <span className="mt-2 text-xs font-semibold text-[#8a2632]">This pass is paused for the selected match.{passCategory === "single-match" && isIndividualNuscMatchPass(pass.id) ? " Check ticket availability at the venue." : ""}</span>}
                   {passCategory === "single-match" && selected && renderSuitePassAvailability(pass.id)}
                   <span className="my-5 h-px w-full bg-[#e7ebe6]" />
                   <span className="space-y-2 text-sm leading-5 text-[#4c554d]">
@@ -774,7 +784,7 @@ export default function NuscHomeMatchesPage() {
                         <span className="min-w-0 leading-5">Full Box · {match.label}</span><ArrowRight className="h-4 w-4 shrink-0" />
                       </Link>
                     ) : (
-                      <span key={match.date} className="inline-flex min-h-10 items-center rounded-full bg-[#ecefea] px-4 text-sm font-medium text-[#6d756e]">NUSC vs {match.opponent} · {isNuscVenueOnlyMatch(match.date) ? (venueOnlyMatchday ? "Tickets at venue" : "Online sales closed") : "Tickets soon"}</span>
+                      <span key={match.date} className="inline-flex min-h-10 items-center rounded-full bg-[#ecefea] px-4 text-sm font-medium text-[#6d756e]">NUSC vs {match.opponent} · {isNuscVenueOnlyMatch(match.date) ? "Online sales closed" : "Tickets soon"}</span>
                     );
                   })
                 ) : selectedPass && selectedMatchDates.length > 1 ? (
@@ -789,7 +799,7 @@ export default function NuscHomeMatchesPage() {
                   const selectedTicket = selectedTicketName
                     ? event?.ticketTypes?.find((ticket) => ticket.name === selectedTicketName)
                     : undefined;
-                  const hasSelectedTicket = !!selectedTicket && !selectedTicket.venueSalesOnly && selectedTicket.quantity > (selectedTicket.sold || 0);
+                  const hasSelectedTicket = !!selectedTicket && pauseStatus.status === "ready" && !isPassPausedForDate(match.date, selectedTicketName || "") && !selectedTicket.venueSalesOnly && selectedTicket.quantity > (selectedTicket.sold || 0);
                   const checkoutParams = new URLSearchParams({
                     nuscPass: selectedPass || "",
                     nuscDates: selectedMatchDates.join(","),
@@ -810,7 +820,7 @@ export default function NuscHomeMatchesPage() {
                     </span>
                   ) : event && selectedPass && !hasSelectedTicket ? (
                     <span key={match.date} className="inline-flex min-h-10 items-center rounded-full bg-[#ecefea] px-4 text-sm font-medium text-[#6d756e]">
-                      NUSC vs {match.opponent} · {isNuscVenueOnlyMatch(match.date) ? (venueOnlyMatchday ? "Tickets at venue" : "Online sales closed") : selectedPass === "suite-single-match" || selectedTicket?.quantity !== 0 || selectedTicket?.sold !== 0 ? "Sold out" : "Tickets soon"}
+                      NUSC vs {match.opponent} · {isNuscVenueOnlyMatch(match.date) ? (venueOnlyMatchday && isIndividualNuscMatchPass(selectedPass) ? "Tickets at venue" : "Online sales closed") : pauseStatus.status === "ready" && isPassPausedForDate(match.date, selectedTicketName || "") ? (isIndividualNuscMatchPass(selectedPass) ? "Online paused · Check tickets at venue" : "Online sales paused") : pauseStatus.status !== "ready" ? "Checking availability" : selectedPass === "suite-single-match" || selectedTicket?.quantity !== 0 || selectedTicket?.sold !== 0 ? (isIndividualNuscMatchPass(selectedPass) ? "Sold out online · Check tickets at venue" : "Sold out") : "Tickets soon"}
                     </span>
                   ) : (
                     <span key={match.date} className="inline-flex min-h-10 items-center rounded-full bg-[#ecefea] px-4 text-sm font-medium text-[#6d756e]">
