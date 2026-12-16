@@ -14,6 +14,7 @@ import type { EventsResponse, Event } from "@/types/event"
 import StickyHeroCards from "@/components/StickyHeroCards"
 import { format } from "date-fns"
 import { getNuscMatchArtwork, getNuscMatchSlug, getNextNuscMatchDate } from "@/lib/nuscHomeMatches"
+import { NUSC_HOME_MATCH_SERIES_ID, NUSC_HOME_MATCH_SERIES, EUPHORIA_FESTIVAL_ID, EUPHORIA_FESTIVAL } from "@/lib/homepageSpecialEvents"
 
 type PublicArtist = {
   _id: string
@@ -198,40 +199,8 @@ const isArchivedHornbillPromotion = (event: Pick<Event, "title" | "slug">) => {
 
 const RSVP_WORKSHOP_EVENT_ID = "6ac644e31e7f6f9476b839c0";
 const HORNBILL_SHOWCASE_EVENT_ID = "6ab402a990e6bc7f24d420a2";
-const NUSC_HOME_MATCH_SERIES_ID = "nusc-home-match-series";
 const CANCELLED_NUSC_MATCH_ID = "6adcf344a2766b8803f4efe2";
 const CANCELLED_NUSC_MATCH_SLUG = "nusc-home-match-20261219";
-
-const NUSC_HOME_MATCH_SERIES: Event = {
-  _id: NUSC_HOME_MATCH_SERIES_ID,
-  title: "Indian Football League: NUSC Home Matches",
-  description: "Follow NUSC's home fixtures at Chümoukedima Football Stadium.",
-  banner: "/images/nusc-home-match-series.svg",
-  category: "Sports",
-  startDate: `${getNextNuscMatchDate()}T18:30:00+05:30`,
-  endDate: `${getNextNuscMatchDate()}T18:30:00+05:30`,
-  location: { address: "Chümoukedima Football Stadium", city: "" },
-  ticketTypes: [],
-  status: "published",
-  isFeatured: true,
-  slug: "nusc-home-matches",
-};
-
-const EUPHORIA_FESTIVAL_ID = "euphoria-festival-2026";
-const EUPHORIA_FESTIVAL: Event = {
-  _id: EUPHORIA_FESTIVAL_ID,
-  title: "Euphoria Festival 2026",
-  description: "The first-ever festival in Nagaland \u2014 music, culture, sports & lifestyle. 27\u201329 December, Avora Resort, Ch\u00fcmoukedima.",
-  banner: "/euphoria/euphoria-mobile.webp",
-  category: "Music",
-  startDate: "2026-12-27T10:00:00+05:30",
-  endDate: "2026-12-29T23:00:00+05:30",
-  location: { address: "Avora Resort, Seitheke Basa", city: "Ch\u00fcmoukedima" },
-  ticketTypes: [{ name: "Festival Entry", price: 200, quantity: 1000 }],
-  status: "published",
-  isFeatured: true,
-  slug: "euphoria-festival-2026",
-};
 
 const getEventHref = (event: { _id: string; title?: string; slug?: string; externalBookingUrl?: string }) => {
   if (String(event._id) === NUSC_HOME_MATCH_SERIES_ID) return "/nusc-home-matches";
