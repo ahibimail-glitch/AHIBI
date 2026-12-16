@@ -144,6 +144,26 @@ export default function FeaturedEvents() {
   const featuredEvents = filteredEvents.filter(event => event.isFeatured).sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
   const nonFeaturedEvents = filteredEvents.filter(event => !event.isFeatured);
 
+  const previewItems = [
+    ...events.filter(event => event.isFeatured && new Date(event.endDate || event.startDate).getTime() >= Date.now() &&
+      event._id !== "68dac96e8d5dd14f277d5b1a" && event._id !== "6adcf344a2766b8803f4efe2" &&
+      String((event as Event & { slug?: string }).slug || "").toLowerCase() !== "nusc-home-match-20261219" &&
+      !/heli taxi|merch|hornbill.*festival/i.test(event.title || ""))
+      .map(event => ({ title: event.title, date: event.startDate, href: `/events/${event._id}`, automatic: false })),
+    ...[
+      { event: NUSC_HOME_MATCH_SERIES, href: "/nusc-home-matches" },
+      { event: EUPHORIA_FESTIVAL, href: "/euphoria-festival-2026" },
+    ].map(({ event, href }) => ({ title: event.title, date: String(event.startDate), href, automatic: true })),
+  ]
+  const previewUnique = new Map<string, (typeof previewItems)[number]>()
+  for (const item of previewItems) {
+    const key = `${item.title.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ")}|${String(item.date).slice(0, 10)}`
+    previewUnique.set(key, item)
+  }
+  const homepagePreview = [...previewUnique.values()]
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).slice(0, 10)
+
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -174,20 +194,15 @@ export default function FeaturedEvents() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Automatic homepage cards</CardTitle>
-          <CardDescription>
-            These cards are added directly by the homepage. They are managed through their dedicated event pages.
-          </CardDescription>
+          <CardTitle>Homepage recommended order</CardTitle>
+          <CardDescription>Upcoming featured events and automatic cards, in display order. Automatic cards are managed on their dedicated pages.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
-          {[
-            { event: NUSC_HOME_MATCH_SERIES, href: "/nusc-home-matches" },
-            { event: EUPHORIA_FESTIVAL, href: "/euphoria-festival-2026" },
-          ].map(({ event, href }) => (
-            <div key={event._id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+        <CardContent className="space-y-2">
+          {homepagePreview.map(({ title, date, href, automatic }, index) => (
+            <div key={href} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
               <div>
-                <div className="font-medium">{event.title}</div>
-                <div className="text-sm text-gray-500">{format(new Date(event.startDate), "MMM dd, yyyy")}</div>
+                <div className="font-medium">{index + 1}. {title}</div>
+                <div className="text-sm text-gray-500">{date ? format(new Date(date), "MMM dd, yyyy") : "Date unavailable"} {automatic && "· Automatic card"}</div>
               </div>
               <a href={href} className="text-sm font-medium text-indigo-600 hover:underline">View public page</a>
             </div>

@@ -142,7 +142,7 @@
 
     useEffect(() => {
       const requestedView = new URLSearchParams(window.location.search).get("view");
-      if (requestedView === "failed-payments" || requestedView === "nusc-ticket-capacity") {
+      if (requestedView === "failed-payments" || requestedView === "nusc-ticket-capacity" || requestedView === "featured-events" || requestedView === "approved-events") {
         setActiveView(requestedView);
       }
     }, []);
