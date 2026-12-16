@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllAdminEvents } from "@/lib/fetchAllAdminEvents";
 import { useState, useEffect, ChangeEvent, useRef } from "react";
 import { format } from "date-fns";
 import axios from "axios";
@@ -170,25 +171,8 @@ export default function ApprovedEvents() {
           return;
         }
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-        const res = await fetch(`${apiUrl}/api/admin/events?status=${viewStatus}`, {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        });
-        
-        if (!res.ok) {
-          const errorData = await res.json().catch(() => ({}));
-          throw new Error(errorData.message || 'Failed to fetch approved events');
-        }
-        
-        const response = await res.json();
-        
-        if (!response.data || !Array.isArray(response.data.events)) {
-          throw new Error("Invalid data format received from server");
-        }
-        setEvents(response.data.events);
+        const loaded = await fetchAllAdminEvents<Event>(apiUrl, viewStatus, token);
+        setEvents(loaded);
       } catch (err: any) {
         console.error('Error fetching events:', err);
         setError(err.message || "Failed to load events. Please try again later.");

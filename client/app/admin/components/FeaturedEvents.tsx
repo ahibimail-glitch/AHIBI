@@ -22,6 +22,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Search, Star, StarOff, Loader2, Calendar, MapPin } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { fetchAllAdminEvents } from "@/lib/fetchAllAdminEvents";
+import { NUSC_HOME_MATCH_SERIES, EUPHORIA_FESTIVAL } from "@/lib/homepageSpecialEvents";
 
 interface Event {
   _id: string;
@@ -66,26 +68,8 @@ export default function FeaturedEvents() {
       }
 
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-      const res = await fetch(`${apiUrl}/api/admin/events?status=approved`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-      
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.message || 'Failed to fetch events');
-      }
-      
-      const response = await res.json();
-      
-      if (!response.data || !Array.isArray(response.data.events)) {
-        throw new Error("Invalid data format received from server");
-      }
-      
-      setEvents(response.data.events);
+      const loaded = await fetchAllAdminEvents<Event>(apiUrl, "approved", token);
+      setEvents(loaded);
     } catch (err: any) {
       console.error('Error fetching events:', err);
       setError(err.message || "Failed to load events");
@@ -151,13 +135,13 @@ export default function FeaturedEvents() {
   const filteredEvents = events.filter((event) => {
     const query = searchQuery.toLowerCase();
     return (
-      event.title.toLowerCase().includes(query) ||
-      event.category.toLowerCase().includes(query) ||
-      event.location.city.toLowerCase().includes(query)
+      String(event.title || "").toLowerCase().includes(query) ||
+      String(event.category || "").toLowerCase().includes(query) ||
+      String(event.location?.city || "").toLowerCase().includes(query)
     );
   });
 
-  const featuredEvents = filteredEvents.filter(event => event.isFeatured);
+  const featuredEvents = filteredEvents.filter(event => event.isFeatured).sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
   const nonFeaturedEvents = filteredEvents.filter(event => !event.isFeatured);
 
   if (loading) {
@@ -187,6 +171,29 @@ export default function FeaturedEvents() {
           </Badge>
         </div>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Automatic homepage cards</CardTitle>
+          <CardDescription>
+            These cards are added directly by the homepage. They are managed through their dedicated event pages.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {[
+            { event: NUSC_HOME_MATCH_SERIES, href: "/nusc-home-matches" },
+            { event: EUPHORIA_FESTIVAL, href: "/euphoria-festival-2026" },
+          ].map(({ event, href }) => (
+            <div key={event._id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+              <div>
+                <div className="font-medium">{event.title}</div>
+                <div className="text-sm text-gray-500">{format(new Date(event.startDate), "MMM dd, yyyy")}</div>
+              </div>
+              <a href={href} className="text-sm font-medium text-indigo-600 hover:underline">View public page</a>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       {/* Search */}
       <Card>
