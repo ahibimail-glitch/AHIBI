@@ -5,15 +5,11 @@
   overflow: hidden;
   z-index: 40;
 }
-.corner {
-  position: absolute;
-  top: 48px;
-  right: 0;
-  width: 190px;
-  opacity: .82;
-  filter: drop-shadow(0 1px 3px #e9a34566);
-}
-.bulb { animation: glow 3.8s ease-in-out infinite alternate; }
+.lights { position: absolute; top: 52px; left: 0; width: 100%; height: 46px; opacity: .9; }
+.desktopLights, .mobileLights { display: block; width: 100%; height: 100%; overflow: visible; }
+.mobileLights { display: none; }
+.lightGlow { animation: warmGlow 4s ease-in-out infinite alternate; }
+@keyframes warmGlow { from { opacity: .65; } to { opacity: 1; } }
 .flake {
   position: absolute;
   top: -12px;
@@ -52,11 +48,13 @@
   to { opacity: 1; filter: drop-shadow(0 0 7px #f4b84d); }
 }
 @media (max-width: 640px) {
-  .corner { width: 110px; top: 48px; }
+  .lights { top: 52px; height: 34px; }
+  .desktopLights { display: none; }
+  .mobileLights { display: block; }
   .flake:nth-of-type(n+20) { display: none; }
   .toggle { bottom: 12px; left: 10px; width: 30px; height: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .flake { display: none; }
-  .bulb { animation: none; }
+  .lightGlow { animation: none; }
 }

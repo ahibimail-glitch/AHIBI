@@ -9,6 +9,8 @@ import { createAuthRedirectUrl } from '@/utils/redirectUtils';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import ModernBookingTicket from '@/app/events/[id]/bookings/booking-invoice';
+import NoelDownloadButton from '@/components/NoelDownloadButton';
+import { isNoelTicket } from '@/lib/noelTicketDownload';
 import { trackTicketGenerated } from '@/lib/analytics/google-analytics';
 
 const SERIAL_NUMBER_EVENT_ID = '6a17f0cfcea3b566702e86a9';
@@ -298,6 +300,7 @@ export default function BookingSuccessPage() {
             <p className="text-gray-600 mb-4">
               Your booking has been confirmed for {ticketCount} ticket{ticketCount > 1 ? 's' : ''}.
             </p>
+            {isNoelTicket(booking.event) && <NoelDownloadButton bookingId={bookingId} />}
             {ticketCount > 1 && (
               <p className="text-sm text-gray-500 mb-8">
                 Below are your {ticketCount} individual tickets. Each ticket has its own QR code for entry.

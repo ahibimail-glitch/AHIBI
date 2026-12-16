@@ -38,6 +38,7 @@ import { Badge } from "@/components/ui/badge";
 import Navbar from "@/app/Navbar";
 import Footer from "@/app/Footer";
 import WorkshopRsvp from "@/components/WorkshopRsvp";
+import NoelEventExperience from "@/components/NoelEventExperience";
 import { trackBookingStarted, trackEventView } from "@/lib/analytics/google-analytics";
 import { getNuscMatchArtwork, getNuscMatchDateFromSlug, getNuscMatchPassSelectionUrl, isNuscVenueOnlyMatch, isNuscVenueOnlyMatchday } from "@/lib/nuscHomeMatches";
 
@@ -427,6 +428,21 @@ export default function EventDetailPage({ params }: EventDetailPageProps) {
         </div>
       </div>
     );
+  }
+
+  if (event.slug === "noel-christmas-wonderland-2026" || event._id === "6b22bdeea8c1de1286cc744c") {
+    const bookNoel = (dates: string[]) => {
+      trackBookingStarted({ event_id: event._id, event_name: event.title });
+      const query = new URLSearchParams({ visitDates: dates.join(",") });
+      const checkout = `/events/${event._id}/checkout?${query.toString()}`;
+      if (!localStorage.getItem("token")) {
+        toast.info("Please login to book tickets");
+        router.push(`/auth?redirect=${encodeURIComponent(checkout)}`);
+        return;
+      }
+      router.push(checkout);
+    };
+    return <div className="min-h-screen bg-[#f8f5ed]"><Navbar /><NoelEventExperience event={event} onBook={bookNoel} onShare={handleShare} /><Footer /></div>;
   }
 
   // WENN Bazaar 2026 — workshop RSVP flow rendered in place of the normal booking UI

@@ -11,6 +11,7 @@ const { CheckInError, checkInBooking } = require('../services/bookingCheckInServ
 const { CheckOutError, checkOutBooking } = require('../services/bookingCheckOutService');
 const onSpotBookingController = require('../controllers/onSpotBookingController');
 const { festivalDates, dateKey } = require('../services/hornbillFestivalAccess');
+const { isNoelEvent, noelTicketDateAllowed } = require('../services/noelTicketRules');
 
 function permissionFor(req, eventId, permission = 'canScan', workDate = '') {
   const assignments = req.scannerStaff?.eventAssignments;
@@ -22,7 +23,13 @@ function permissionFor(req, eventId, permission = 'canScan', workDate = '') {
 }
 
 async function festivalBookingDateAllowed(req, eventId, bookingId, workDate) {
-  const event = await Event.findById(eventId).select('title slug startDate').lean();
+  const event = await Event.findById(eventId).select('title slug startDate activeDates').lean();
+  if (isNoelEvent(event)) {
+    const booking = await Booking.findById(bookingId).select('event selectedDate').lean();
+    const assignment = req.scannerStaff?.eventAssignments?.find(item => String(item.event) === String(eventId));
+    return noelTicketDateAllowed(event, booking, assignment, workDate);
+
+  }
   const dates = festivalDates(event);
   if (!dates.length) return true;
   const booking = await Booking.findById(bookingId).select('event selectedDate').lean();
@@ -225,10 +232,10 @@ router.post('/verify-ticket', async (req, res) => {
       return res.status(400).json({ message: 'Booking ID and event ID are required.', status: 'INVALID' });
     }
     if (!permissionFor(req, eventId)) return res.status(403).json({ message: 'You are not assigned to this event.', status: 'FORBIDDEN' });
-    if (!(await festivalBookingDateAllowed(req, eventId, bookingId, festivalDate))) return res.status(403).json({ message: 'This Hornbill ticket is for a different date or that date is not assigned to you.', status: 'FORBIDDEN' });
+    if (!(await festivalBookingDateAllowed(req, eventId, bookingId, festivalDate))) return res.status(409).json({ message: 'This ticket is for a different date or that date is not assigned to you.', status: 'FORBIDDEN' });
 
     const booking = await timedDatabase(req, 'verify-booking-db', () => Booking.findById(bookingId)
-      .select('event status ticketType user createdAt checkedInAt +ticketQrToken'));
+      .select('event status ticketType user createdAt selectedDate checkedInAt +ticketQrToken'));
     if (!booking) return res.status(404).json({ message: 'Booking not found.', status: 'INVALID' });
 
     if (booking.ticketQrToken && booking.ticketQrToken !== ticketToken) {
@@ -264,7 +271,7 @@ router.post('/verify-ticket', async (req, res) => {
         bookingId: String(booking._id),
         userId: booking.user ? String(booking.user) : 'Unknown',
         ticketType: booking.ticketType,
-        eventDate: booking.createdAt,
+        eventDate: booking.selectedDate || booking.createdAt,
         checkedInAt: booking.checkedInAt,
         capacity,
         usedEntries,
@@ -279,7 +286,7 @@ router.post('/verify-ticket', async (req, res) => {
       bookingId: String(booking._id),
       userId: booking.user ? String(booking.user) : 'Unknown',
       ticketType: booking.ticketType,
-      eventDate: booking.createdAt,
+      eventDate: booking.selectedDate || booking.createdAt,
       capacity,
       usedEntries,
       remainingEntries,
@@ -298,7 +305,7 @@ router.post('/check-in', async (req, res) => {
       return res.status(400).json({ message: 'Booking ID and event ID are required.', code: 'CHECK_IN_IDENTITY_REQUIRED' });
     }
     if (!permissionFor(req, eventId)) return res.status(403).json({ message: 'You are not assigned to this event.', code: 'EVENT_NOT_ASSIGNED' });
-    if (!(await festivalBookingDateAllowed(req, eventId, bookingId, festivalDate))) return res.status(403).json({ message: 'This Hornbill ticket is for a different date or that date is not assigned to you.', code: 'HORNBILL_DATE_NOT_ASSIGNED' });
+    if (!(await festivalBookingDateAllowed(req, eventId, bookingId, festivalDate))) return res.status(409).json({ message: 'This ticket is for a different date or that date is not assigned to you.', code: 'HORNBILL_DATE_NOT_ASSIGNED' });
     const result = await checkInBooking({
       bookingId,
       eventId,
