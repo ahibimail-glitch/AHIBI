@@ -876,6 +876,38 @@ router.get("/related/:id", auth.protect, async (req, res) => {
   }
 });
 
+// Download one Noel ticket or the complete paid order. Each entry has its own QR.
+router.get("/:bookingId/noel-tickets", auth.protect, async (req, res) => {
+  try {
+    const { isNoelEvent, createNoelTicketsPdf } = require('../services/noelTicketPdfService');
+    if (!require('mongoose').isValidObjectId(req.params.bookingId)) return res.status(400).json({ message: 'Invalid booking ID.' });
+    const booking = await Booking.findOne({ _id: req.params.bookingId, user: req.user._id }).select('+ticketQrToken').lean();
+    if (!booking) return res.status(404).json({ message: 'Booking not found.' });
+    const event = await Event.findById(booking.event).select('title slug').lean();
+    if (!isNoelEvent(event)) return res.status(404).json({ message: 'Event not found.' });
+    const active = { user: req.user._id, event: booking.event, status: { $in: ['confirmed', 'checked-in'] }, paymentStatus: 'completed' };
+    if (!['confirmed', 'checked-in'].includes(booking.status) || booking.paymentStatus !== 'completed') {
+      return res.status(409).json({ message: 'This ticket is not active.' });
+    }
+    const rootId = booking.parentBookingId || booking._id;
+    const tickets = req.query.single === '1'
+      ? [booking]
+      : await Booking.find({ ...active, $or: [{ _id: rootId }, { parentBookingId: rootId }] })
+          .select('+ticketQrToken').sort({ selectedDate: 1, ticketIndex: 1, _id: 1 }).lean();
+    if (!tickets.length || tickets.some(ticket => !ticket.selectedDate)) {
+      return res.status(409).json({ message: 'Visit dates are missing. Please contact Ahibi support.' });
+    }
+    const pdf = await createNoelTicketsPdf(tickets, event);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Disposition', `attachment; filename="noel-tickets-${booking._id}.pdf"`);
+    return res.send(pdf);
+  } catch (error) {
+    console.error('Noel ticket PDF failed:', error.message);
+    return res.status(500).json({ message: 'Unable to generate your tickets. Please try again.' });
+  }
+});
+
 // @route   GET /api/bookings/:id
 // @desc    Get a single booking by ID
 // @access  Private

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
+import { downloadNoelTickets, isNoelTicket } from '@/lib/noelTicketDownload';
 import { Calendar, Clock, CreditCard, Download as DownloadIcon, MapPin, User, Mail, Phone, Ticket } from 'lucide-react';
 
 interface UserProfile {
@@ -137,6 +138,13 @@ const ModernBookingTicket: React.FC<ModernBookingTicketProps> = ({
     };
 
     const handleDownloadTicket = async () => {
+        if (isNoelTicket(booking?.event)) {
+            setIsDownloading(true);
+            try { await downloadNoelTickets(booking._id, true); }
+            catch (error) { alert(error instanceof Error ? error.message : 'Failed to download ticket.'); }
+            finally { setIsDownloading(false); }
+            return;
+        }
         if (!ticketRef.current) return;
         setIsDownloading(true);
         try {
@@ -252,7 +260,8 @@ const ModernBookingTicket: React.FC<ModernBookingTicketProps> = ({
         ...(booking.selectedDate && { selectedDate: booking.selectedDate }),
         ...(booking.ticketQrToken && { ticketToken: booking.ticketQrToken }),
     };
-    const qrValue = JSON.stringify(rawDataObject);
+    const noel = isNoelTicket(booking.event);
+    const qrValue = JSON.stringify(noel ? { bookingId: booking._id, eventId: booking.event?._id, ...(booking.ticketQrToken && { ticketToken: booking.ticketQrToken }) } : rawDataObject);
     const ticketId = showEventSerial
         ? `SN-${booking.ticketSerialNumber}`
         : `${booking._id}_ticket_${booking.ticketIndex || ticketIndex}`;
@@ -610,8 +619,9 @@ const ModernBookingTicket: React.FC<ModernBookingTicketProps> = ({
                         <div className="mbt-qr-wrap">
                             <QRCodeCanvas
                                 value={qrValue}
-                                size={180}
-                                level="H"
+                                size={noel ? 240 : 180}
+                                level={noel ? "M" : "H"}
+                                style={noel ? { width: 240, height: 240, maxWidth: '100%', objectFit: 'contain' } : undefined}
                                 includeMargin
                                 className="mbt-qr-canvas"
                                 aria-label="Booking QR code"

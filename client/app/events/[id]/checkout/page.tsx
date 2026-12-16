@@ -161,6 +161,12 @@ export default function CheckoutPage() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [selectedHornbillDate, setSelectedHornbillDate] = useState("");
   const [selectedVisitDates, setSelectedVisitDates] = useState<string[]>([]);
+  useEffect(() => {
+    if (!event?.allowMultipleDates) return;
+    const requested = (new URLSearchParams(window.location.search).get("visitDates") || "").split(",");
+    const allowed = new Set((event.activeDates || []).map(date => date.slice(0, 10)));
+    setSelectedVisitDates([...new Set(requested.filter(date => allowed.has(date)))].sort());
+  }, [event?._id, event?.allowMultipleDates]);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [couponCode, setCouponCode] = useState("");
   const [couponApplying, setCouponApplying] = useState(false);
