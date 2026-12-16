@@ -139,7 +139,13 @@ const uniqueEventsByTitleAndDay = (items: Event[]) => {
     const key = title && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `${title}|${day}` : fallback
     unique.set(key, event)
   }
-  return [...unique.values()]
+  // Special series cards are added after the API results. Sort the combined
+  // list so their dates participate in the same chronological ordering.
+  const startTime = (event: Event) => {
+    const time = new Date(event.startDate).getTime()
+    return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY
+  }
+  return [...unique.values()].sort((a, b) => startTime(a) - startTime(b))
 }
 
 const getRecommendedEventBanner = (event: Pick<Event, "banner" | "title" | "slug">) => {
