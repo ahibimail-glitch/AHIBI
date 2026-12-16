@@ -476,7 +476,7 @@ async function exportBookings(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.write('\uFEFF');
 
-    const headers = ['Booking ID', 'Event', 'Customer', 'Email', 'Phone', 'Booked Date', 'Ticket Type', 'Zone', 'Source', 'Payment Source', 'Payment Status', 'Payment Reference', 'Payment Method', 'Quantity', 'Total Amount', 'Status', 'Country', 'State', 'Visitor Type'];
+    const headers = ['Booking ID', 'Event', 'Customer', 'Email', 'Phone', 'Booked Date', 'Visit Date', 'Ticket Type', 'Zone', 'Source', 'Payment Source', 'Payment Status', 'Payment Reference', 'Payment Method', 'Quantity', 'Total Amount', 'Status', 'Country', 'State', 'Visitor Type'];
     res.write(`${headers.map(csvCell).join(',')}\r\n`);
 
     for await (const booking of cursor) {
@@ -487,6 +487,7 @@ async function exportBookings(req, res) {
         booking.user?.email,
         booking.user?.phone,
         booking.bookedAt,
+        booking.selectedDate ? new Date(booking.selectedDate).toISOString().slice(0, 10) : '',
         SEASON_PASS_LABELS[booking.nuscSeasonPassType] || booking.ticketType,
         booking.nuscGeneralZone,
         booking.bookingSource === 'on-spot' ? 'On spot' : 'Online',

@@ -404,8 +404,13 @@ process.once('SIGINT', () => handleShutdown('SIGINT'));
 
 // Initialize server
 const PORT = process.env.PORT || 5000;
-connectDB().then(() => {
+connectDB().then(async () => {
   if (shutdownRequested) return;
+  try {
+    await require('./services/seedNoelChristmasWonderland')();
+  } catch (error) {
+    console.error('[Noel Christmas Wonderland] Event setup failed:', error.message);
+  }
   paymentReconciliationService.start();
   partnerWebhookRetryService.start();
   // // Start the booking cleanup service

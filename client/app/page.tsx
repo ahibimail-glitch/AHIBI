@@ -143,6 +143,7 @@ const uniqueEventsByTitleAndDay = (items: Event[]) => {
 }
 
 const getRecommendedEventBanner = (event: Pick<Event, "banner" | "title" | "slug">) => {
+  if (event.slug === "noel-christmas-wonderland-2026") return "/noel/mobile.webp"
   // The homepage's NUSC series card uses a stable series slug, so resolve its poster
   // from the next fixture date. Individual match cards still use their own exact slug.
   const matchSlug = event.slug === "nusc-home-matches"
@@ -853,6 +854,20 @@ function LegacyHomePage() {
       <section className=" bg-white">
         <div className="container mx-auto px-3 sm:px-4">
 
+          {featuredEvents.find(event => event.slug === "noel-christmas-wonderland-2026") && (() => {
+            const noel = featuredEvents.find(event => event.slug === "noel-christmas-wonderland-2026")!;
+            return (
+              <Link href={`/events/${noel._id}`} className="noel-feature group my-4 block overflow-hidden rounded-2xl border border-amber-300/60 bg-[#073338] shadow-lg">
+                <picture>
+                  <source media="(min-width: 640px)" srcSet="/noel/desktop.webp" />
+                  <img src="/noel/mobile.webp" alt="Noel Christmas Wonderland, December 17–24, Sovima" className="mx-auto block h-auto w-full max-sm:max-h-[560px] max-sm:object-contain" />
+                </picture>
+                <span className="flex items-center justify-between bg-[#073338] px-4 py-3 font-semibold text-amber-100">
+                  Noel Christmas Wonderland <span className="rounded-full bg-[#f5cf78] px-4 py-2 text-sm text-[#17342c]">Book tickets →</span>
+                </span>
+              </Link>
+            );
+          })()}
           {/* HERO CARD */}
 
 

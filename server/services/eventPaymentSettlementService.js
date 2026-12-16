@@ -136,7 +136,30 @@ async function buildCanonicalCheckout({ bookingDetails, coupon, authenticatedUse
     throw new PaymentSettlementError('Select at least one ticket.', 'NO_TICKETS', 400);
   }
 
+  const multiDate = !isDailyEvent && event?.allowMultipleDates === true;
+  const allowedDates = new Set((event?.activeDates || []).map(date => new Date(date).toISOString().slice(0, 10)));
+  if (multiDate && (event.status !== 'approved' || !event.isPublic)) {
+    throw new PaymentSettlementError('Bookings are closed for this event.', 'BOOKING_CLOSED', 409);
+  }
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const parts = Object.fromEntries(today.map(part => [part.type, part.value]));
+  const todayKey = `${parts.year}-${parts.month}-${parts.day}`;
+  const seenDates = new Set();
+  if (multiDate && bookingDetails.tickets.length > allowedDates.size) {
+    throw new PaymentSettlementError('Too many selected dates.', 'INVALID_EVENT_DATE', 400);
+  }
   const tickets = bookingDetails.tickets.map((requested) => {
+    let ticketDate;
+    if (multiDate) {
+      const key = requested.selectedDate instanceof Date
+        ? requested.selectedDate.toISOString().slice(0, 10)
+        : String(requested.selectedDate || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !allowedDates.has(key) || key < todayKey || seenDates.has(key)) {
+        throw new PaymentSettlementError('Choose distinct available event dates.', 'INVALID_EVENT_DATE', 400);
+      }
+      seenDates.add(key);
+      ticketDate = new Date(key + 'T00:00:00.000Z');
+    }
     const quantity = Number(requested.quantity);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
       throw new PaymentSettlementError('Ticket quantity is invalid.', 'INVALID_QUANTITY', 400);
@@ -169,12 +192,13 @@ async function buildCanonicalCheckout({ bookingDetails, coupon, authenticatedUse
       quantity,
       price: pricePaise / 100,
       pricePaise,
+      ...(ticketDate && { selectedDate: ticketDate }),
     };
   });
 
   const subtotalPaise = tickets.reduce((sum, ticket) => sum + ticket.pricePaise * ticket.quantity, 0);
   const totalQuantity = tickets.reduce((sum, ticket) => sum + ticket.quantity, 0);
-  if (!Number.isSafeInteger(subtotalPaise) || totalQuantity > 10) {
+  if (!Number.isSafeInteger(subtotalPaise) || totalQuantity > (multiDate ? allowedDates.size * 10 : 10)) {
     throw new PaymentSettlementError('Checkout total is outside the supported range.', 'INVALID_TOTAL', 400);
   }
 
@@ -279,7 +303,8 @@ async function createPaymentOrder({ razorpay, bookingDetails, coupon, authentica
         eventId: canonical.eventId.toString(),
         eventType: canonical.isDailyEvent ? 'daily_event' : 'event',
         ...(canonical.bookingDetails.selectedDate && { selectedDate: new Date(canonical.bookingDetails.selectedDate).toISOString() }),
-        tickets: JSON.stringify(canonical.bookingDetails.tickets.map(({ ticketType, ticketTypeId, quantity, price }) => ({ ticketType, ticketTypeId: String(ticketTypeId), quantity, price }))),
+        ...(canonical.event?.allowMultipleDates && { multiDates: canonical.bookingDetails.tickets.map(t => new Date(t.selectedDate).toISOString().slice(0, 10)).join(',') }),
+        tickets: JSON.stringify((canonical.event?.allowMultipleDates ? canonical.bookingDetails.tickets.slice(0, 1) : canonical.bookingDetails.tickets).map(({ ticketType, ticketTypeId, quantity, price }) => ({ ticketType, ticketTypeId: String(ticketTypeId), quantity, price }))),
         coupon: canonical.bookingDetails.coupon ? JSON.stringify(canonical.bookingDetails.coupon) : undefined,
       },
     });
@@ -382,7 +407,9 @@ async function recoverCheckoutFromProviderOrder({ razorpay, orderId }) {
     bookingDetails = {
       ...(isDailyEvent ? { dailyEvent: notes.eventId, selectedDate: notes.selectedDate } : { event: notes.eventId, ...(notes.selectedDate && { selectedDate: notes.selectedDate }) }),
       user: { id: user._id },
-      tickets,
+      tickets: notes.multiDates && tickets.length === 1
+        ? String(notes.multiDates).split(',').map(selectedDate => ({ ...tickets[0], selectedDate }))
+        : tickets,
       ...(coupon && { coupon }),
     };
   }
@@ -835,7 +862,7 @@ async function settleCapturedPayment({ razorpay, orderId, paymentId, orderIntent
         const expected = expandPaymentTicketUnits(
           currentPending.bookingDetails.tickets,
           paymentId,
-          10,
+          catalog?.allowMultipleDates ? 80 : 10,
         ).map((ticket) => ({
           ...ticket,
           selectedDate: ticket.selectedDate || currentPending.bookingDetails.selectedDate || null,
