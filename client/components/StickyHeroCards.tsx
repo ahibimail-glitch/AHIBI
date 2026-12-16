@@ -137,8 +137,8 @@ export default function StickyHeroCards() {
   return (
     <div
       ref={container}
-      style={{ height: `${TOTAL_VH}vh` }}
-      className="relative"
+      style={{ minHeight: `${TOTAL_VH}vh` }}
+      className="relative isolate z-10"
     >
       {HERO_CARDS.map((card, i) => {
         const targetScale =
