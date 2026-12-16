@@ -136,6 +136,13 @@ async function buildCanonicalCheckout({ bookingDetails, coupon, authenticatedUse
     throw new PaymentSettlementError('Select at least one ticket.', 'NO_TICKETS', 400);
   }
 
+  const multiDate = Boolean(isDailyEvent && dailyEvent.allowMultipleDates);
+  if (multiDate && dailyEvent.status !== 'approved') throw new PaymentSettlementError('Bookings are closed for this event.', 'BOOKING_CLOSED', 409);
+  const allowedDateKeys = new Set((dailyEvent?.activeDates || []).map(d => new Date(d).toISOString().slice(0, 10)));
+  const excludedDateKeys = new Set((dailyEvent?.excludedDates || []).map(d => new Date(d).toISOString().slice(0, 10)));
+  const usedDates = new Set();
+  let multiQuantity;
+  let multiType;
   const tickets = bookingDetails.tickets.map((requested) => {
     const quantity = Number(requested.quantity);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
@@ -152,6 +159,27 @@ async function buildCanonicalCheckout({ bookingDetails, coupon, authenticatedUse
       throw new PaymentSettlementError('A selected ticket type is no longer available.', 'TICKET_TYPE_NOT_FOUND', 409);
     }
     const ticket = matches[0];
+    let ticketDate = selectedDate;
+    if (multiDate) {
+      const rawDate = requested.selectedDate;
+      const parsedDate = rawDate && new Date(rawDate);
+      if (!parsedDate || Number.isNaN(parsedDate.getTime())) throw new PaymentSettlementError('Choose a valid date for each ticket.', 'INVALID_EVENT_DATE', 400);
+      const key = parsedDate.toISOString().slice(0, 10);
+      if (!allowedDateKeys.has(key) || excludedDateKeys.has(key) || usedDates.has(key)) {
+        throw new PaymentSettlementError('A selected date is unavailable or repeated.', 'EVENT_DATE_UNAVAILABLE', 400);
+      }
+      usedDates.add(key);
+      if (usedDates.size > 8) throw new PaymentSettlementError('Select at most eight dates.', 'INVALID_MULTI_DATE', 400);
+      if ((multiQuantity != null && multiQuantity !== quantity) || (multiType && multiType !== String(ticket._id))) {
+        throw new PaymentSettlementError('Use the same ticket quantity and category for each date.', 'INVALID_MULTI_DATE', 400);
+      }
+      multiQuantity = quantity;
+      multiType = String(ticket._id);
+      ticketDate = new Date(key + 'T00:00:00.000Z');
+    }
+    if (isDailyEvent && !multiDate && requested.selectedDate && new Date(requested.selectedDate).getTime() !== selectedDate.getTime()) {
+      throw new PaymentSettlementError('A checkout can contain only one event date.', 'INVALID_EVENT_DATE', 400);
+    }
     const catalogPricePaise = toPaise(ticket.price);
     const pricePaise = toPaise(hornbillKind === 'music' ? 200 : ticket.price);
     if (requested.price != null &&
@@ -169,12 +197,13 @@ async function buildCanonicalCheckout({ bookingDetails, coupon, authenticatedUse
       quantity,
       price: pricePaise / 100,
       pricePaise,
+      ...(multiDate && { selectedDate: ticketDate }),
     };
   });
 
   const subtotalPaise = tickets.reduce((sum, ticket) => sum + ticket.pricePaise * ticket.quantity, 0);
   const totalQuantity = tickets.reduce((sum, ticket) => sum + ticket.quantity, 0);
-  if (!Number.isSafeInteger(subtotalPaise) || totalQuantity > 10) {
+  if (!Number.isSafeInteger(subtotalPaise) || totalQuantity > (multiDate ? 80 : 10)) {
     throw new PaymentSettlementError('Checkout total is outside the supported range.', 'INVALID_TOTAL', 400);
   }
 
@@ -230,7 +259,7 @@ async function buildCanonicalCheckout({ bookingDetails, coupon, authenticatedUse
         ? { event: undefined, dailyEvent: eventSnapshot, isDailyEvent: true, selectedDate }
         : { event: eventSnapshot, dailyEvent: undefined, isDailyEvent: false, ...(selectedDate && { selectedDate }) }),
       user: userSnapshot,
-      tickets: tickets.map(({ pricePaise, ...ticket }) => ({ ...ticket, price: pricePaise / 100, ...(selectedDate && { selectedDate }) })),
+      tickets: tickets.map(({ pricePaise, ...ticket }) => ({ ...ticket, price: pricePaise / 100, ...(selectedDate && !multiDate && { selectedDate }) })),
       ...(appliedCoupon ? { coupon: appliedCoupon } : {}),
     },
     event,
@@ -251,6 +280,15 @@ async function findSession(orderId, orderIntentId) {
 
 async function createPaymentOrder({ razorpay, bookingDetails, coupon, authenticatedUser, receipt }) {
   const canonical = await buildCanonicalCheckout({ bookingDetails, coupon, authenticatedUser });
+  if (canonical.dailyEvent?.allowMultipleDates) {
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' });
+    if (canonical.bookingDetails.tickets.some(t => new Date(t.selectedDate).toISOString().slice(0, 10) < today)) {
+      throw new PaymentSettlementError('A selected date has already passed.', 'EVENT_DATE_UNAVAILABLE', 409);
+    }
+    const ticket = canonical.dailyEvent.ticketTypes.find(t => String(t._id) === String(canonical.bookingDetails.tickets[0].ticketTypeId));
+    const quantity = canonical.bookingDetails.tickets.reduce((n, t) => n + t.quantity, 0);
+    if (ticket && ticket.sold + quantity > ticket.quantity) throw new PaymentSettlementError('Tickets are no longer available.', 'SOLD_OUT', 409);
+  }
   const orderIntentId = crypto.randomUUID();
   const pending = await PendingPaymentSession.create({
     orderIntentId,
@@ -279,7 +317,8 @@ async function createPaymentOrder({ razorpay, bookingDetails, coupon, authentica
         eventId: canonical.eventId.toString(),
         eventType: canonical.isDailyEvent ? 'daily_event' : 'event',
         ...(canonical.bookingDetails.selectedDate && { selectedDate: new Date(canonical.bookingDetails.selectedDate).toISOString() }),
-        tickets: JSON.stringify(canonical.bookingDetails.tickets.map(({ ticketType, ticketTypeId, quantity, price }) => ({ ticketType, ticketTypeId: String(ticketTypeId), quantity, price }))),
+        tickets: JSON.stringify((canonical.dailyEvent?.allowMultipleDates ? canonical.bookingDetails.tickets.slice(0, 1) : canonical.bookingDetails.tickets).map(({ ticketType, ticketTypeId, quantity, price }) => ({ ticketType, ticketTypeId: String(ticketTypeId), quantity, price }))),
+        ...(canonical.dailyEvent?.allowMultipleDates && { multiDates: JSON.stringify(canonical.bookingDetails.tickets.map(t => new Date(t.selectedDate).toISOString().slice(0, 10))) }),
         coupon: canonical.bookingDetails.coupon ? JSON.stringify(canonical.bookingDetails.coupon) : undefined,
       },
     });
@@ -379,6 +418,12 @@ async function recoverCheckoutFromProviderOrder({ razorpay, orderId }) {
       throw new PaymentSettlementError('Razorpay order does not contain a recoverable ticket snapshot.', 'CHECKOUT_SNAPSHOT_MISSING', 409, true);
     }
     const isDailyEvent = notes.eventType === 'daily_event';
+    if (isDailyEvent && notes.multiDates) {
+      const dates = parseProviderNoteJson(notes.multiDates, 'INVALID_MULTI_DATE');
+      if (!Array.isArray(dates) || dates.length < 1 || dates.length > 8 || !Array.isArray(tickets) || tickets.length !== 1) throw new PaymentSettlementError('Invalid saved dates.', 'INVALID_MULTI_DATE', 409);
+      const template = tickets[0];
+      tickets.splice(0, tickets.length, ...dates.map(selectedDate => ({ ...template, selectedDate })));
+    }
     bookingDetails = {
       ...(isDailyEvent ? { dailyEvent: notes.eventId, selectedDate: notes.selectedDate } : { event: notes.eventId, ...(notes.selectedDate && { selectedDate: notes.selectedDate }) }),
       user: { id: user._id },
@@ -835,7 +880,7 @@ async function settleCapturedPayment({ razorpay, orderId, paymentId, orderIntent
         const expected = expandPaymentTicketUnits(
           currentPending.bookingDetails.tickets,
           paymentId,
-          10,
+          80,
         ).map((ticket) => ({
           ...ticket,
           selectedDate: ticket.selectedDate || currentPending.bookingDetails.selectedDate || null,
@@ -987,7 +1032,7 @@ async function settleCapturedPayment({ razorpay, orderId, paymentId, orderIntent
 
         for (const group of missingByTicketType.values()) {
           const update = isDailyEvent
-            ? await DailyEvent.updateOne({ _id: catalog._id, 'ticketTypes._id': group.ticketTypeId }, {
+            ? await DailyEvent.updateOne({ _id: catalog._id, ...(catalog.allowMultipleDates ? { ticketTypes: { $elemMatch: { _id: group.ticketTypeId, sold: { $lte: (catalog.ticketTypes.find(t => String(t._id) === String(group.ticketTypeId))?.quantity || 0) - group.quantity } } } } : { 'ticketTypes._id': group.ticketTypeId }) }, {
                 $inc: { 'ticketTypes.$.sold': group.quantity, ticketsSold: group.quantity, totalRevenue: group.revenue },
               }, { session })
             : await Event.updateOne({ _id: catalog._id, 'ticketTypes._id': group.ticketTypeId }, {

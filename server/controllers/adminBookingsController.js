@@ -84,11 +84,11 @@ async function buildBookingFilters(query) {
       throw new QueryValidationError('The selected event is invalid.');
     }
     const id = new mongoose.Types.ObjectId(eventId);
-    clauses.push({ $or: [{ event: id }, { 'eventSnapshot._id': id }] });
+    clauses.push({ $or: [{ event: id }, { dailyEvent: id }, { 'eventSnapshot._id': id }] });
   }
 
   if (eventIds.length) {
-    clauses.push({ $or: [{ event: { $in: eventIds } }, { 'eventSnapshot._id': { $in: eventIds } }] });
+    clauses.push({ $or: [{ event: { $in: eventIds } }, { dailyEvent: { $in: eventIds } }, { 'eventSnapshot._id': { $in: eventIds } }] });
   }
 
   if (category) {
@@ -476,13 +476,14 @@ async function exportBookings(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.write('\uFEFF');
 
-    const headers = ['Booking ID', 'Event', 'Customer', 'Email', 'Phone', 'Booked Date', 'Ticket Type', 'Zone', 'Source', 'Payment Source', 'Payment Status', 'Payment Reference', 'Payment Method', 'Quantity', 'Total Amount', 'Status', 'Country', 'State', 'Visitor Type'];
+    const headers = ['Booking ID', 'Event', 'Event Date', 'Customer', 'Email', 'Phone', 'Booked Date', 'Ticket Type', 'Zone', 'Source', 'Payment Source', 'Payment Status', 'Payment Reference', 'Payment Method', 'Quantity', 'Total Amount', 'Status', 'Country', 'State', 'Visitor Type'];
     res.write(`${headers.map(csvCell).join(',')}\r\n`);
 
     for await (const booking of cursor) {
       const row = [
         booking._id,
         booking.eventTitle,
+        booking.selectedDate ? new Date(booking.selectedDate).toISOString().slice(0, 10) : '',
         booking.user?.name,
         booking.user?.email,
         booking.user?.phone,

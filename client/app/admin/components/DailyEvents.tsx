@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import DailyEventSales from "./DailyEventSales";
 import axios from "axios";
 import {
   Card,
@@ -350,6 +351,7 @@ export default function DailyEvents() {
                   </div>
                 )}
 
+                {event.title === "Noel Christmas Wonderland" && <DailyEventSales eventId={event._id} />}
                 <div className="flex items-center justify-between pt-3 border-t">
                   <Button
                     variant="outline"

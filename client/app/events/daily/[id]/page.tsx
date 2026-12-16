@@ -44,6 +44,7 @@ interface DailyEvent {
   description: string;
   banner: string;
   coverImage?: string;
+  mobileBanner?: string;
   gallery: Array<{ url: string; caption: string }>;
   organizer: any;
   category: string;
@@ -242,13 +243,14 @@ export default function DailyEventDetailPage({ params }: DailyEventDetailPagePro
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-6">
               <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-sm">
-                <Image
-                  src={getEventImageUrl(event.coverImage || event.banner)}
-                  alt={event.title}
-                  fill
-                  className="object-contain"
-                  priority
-                />
+                {event.mobileBanner ? (
+                  <picture>
+                    <source media="(max-width: 640px)" srcSet={getEventImageUrl(event.mobileBanner)} />
+                    <img src={getEventImageUrl(event.banner)} alt={event.title} className="absolute inset-0 h-full w-full object-contain" />
+                  </picture>
+                ) : (
+                  <Image src={getEventImageUrl(event.coverImage || event.banner)} alt={event.title} fill className="object-contain" priority />
+                )}
               </div>
 
               <div className="mb-6">

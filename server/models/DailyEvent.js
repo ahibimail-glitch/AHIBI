@@ -50,6 +50,8 @@ const DailyEventSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Event banner image is required']
   },
+  mobileBanner: { type: String, default: '' },
+  allowMultipleDates: { type: Boolean, default: false },
   coverImage: {
     type: String,
     default: ''
