@@ -40,6 +40,9 @@ const TicketTypeSchema = new mongoose.Schema({
 });
 
 const EventSchema = new mongoose.Schema({
+  mobileBanner: { type: String, default: '' },
+  allowMultipleDates: { type: Boolean, default: false },
+  activeDates: [{ type: Date }],
   wristbandTrackingEnabled: {
     type: Boolean,
     default: false,

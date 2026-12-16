@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import type { Metadata } from "next"
 import Script from "next/script"
 import "./globals.css"
+import ChristmasAtmosphere from "@/components/ChristmasAtmosphere"
 import ConditionalFloatingChat from "@/components/ConditionalFloatingChat"
 import GoogleAnalytics from "@/components/GoogleAnalytics"
 import { VenueAuthProvider } from "@/hooks/useVenueAuth"
@@ -31,6 +32,7 @@ export default function RootLayout({
     <html lang="en">
       <body className="font-sans">
         <VenueAuthProvider>
+          <ChristmasAtmosphere />
           {children}
           <div style={{ position: "fixed", bottom: 24, right: 24, zIndex: 50 }}>
             <ConditionalFloatingChat />

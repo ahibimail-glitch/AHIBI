@@ -96,6 +96,8 @@ interface Event {
   startDate: string;
   endDate: string;
   bookingEndTime?: string | null;
+  allowMultipleDates?: boolean;
+  activeDates?: string[];
   category: string;
   ticketTypes: TicketType[];
   convenience?: {
@@ -158,6 +160,7 @@ export default function CheckoutPage() {
   const [paymentPending, setPaymentPending] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [selectedHornbillDate, setSelectedHornbillDate] = useState("");
+  const [selectedVisitDates, setSelectedVisitDates] = useState<string[]>([]);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [couponCode, setCouponCode] = useState("");
   const [couponApplying, setCouponApplying] = useState(false);
@@ -281,7 +284,7 @@ export default function CheckoutPage() {
       : visitorType === 'International'
         ? Boolean(selectedCountry && selectedCountry !== 'India')
         : false;
-  const isFormComplete = (!isHornbillTicket || isVisitorOriginComplete) &&
+  const isFormComplete = (!event?.allowMultipleDates || selectedVisitDates.length > 0) && (!isHornbillTicket || isVisitorOriginComplete) &&
     (!isHornbillTicket || Boolean(selectedHornbillDate));
 
   const bookingCutoff = (() => {
@@ -409,12 +412,13 @@ export default function CheckoutPage() {
     });
   }, [event, nuscPauseStateReady, nuscPauseState]);
 
-  const subtotalAmount = Array.from(selectedTickets.values()).reduce((sum, item) => sum + (item.ticket.price * item.quantity), 0);
+  const dateMultiplier = event?.allowMultipleDates ? selectedVisitDates.length : 1;
+  const subtotalAmount = Array.from(selectedTickets.values()).reduce((sum, item) => sum + (item.ticket.price * item.quantity), 0) * dateMultiplier;
   const baseSubtotalAmount = Array.from(selectedTickets.values()).reduce((sum, item) => {
     const base = typeof item.ticket.basePrice === "number" ? item.ticket.basePrice : item.ticket.price;
     return sum + (base * item.quantity);
   }, 0);
-  const totalTicketQuantity = Array.from(selectedTickets.values()).reduce((sum, item) => sum + item.quantity, 0);
+  const totalTicketQuantity = Array.from(selectedTickets.values()).reduce((sum, item) => sum + item.quantity, 0) * dateMultiplier;
   const discountAmount = appliedCoupon?.discountAmount || 0;
   const payableAmount = Math.max(0, subtotalAmount - discountAmount);
 
@@ -788,6 +792,10 @@ export default function CheckoutPage() {
       toast.error(isFreeEvent ? "Please confirm your RSVP" : "Please select at least one ticket");
       return;
     }
+    if (event?.allowMultipleDates && !selectedVisitDates.length) {
+      toast.error("Choose at least one visit date.");
+      return;
+    }
     if (hornbillFeeSplit && !hornbillDateOptions.includes(selectedHornbillDate)) {
       toast.error("Please choose the date you want to attend.");
       return;
@@ -1006,15 +1014,16 @@ export default function CheckoutPage() {
               event: event,
               user: user,
               ...((isHFEvent || isHMFEvent) && { selectedDate: selectedHornbillDate }),
-              tickets: Array.from(selectedTickets.values()).map(item => ({
-                ticketType: item.ticket.name,
-                ticketTypeId: item.ticket._id,
-                quantity: item.quantity,
-                price: item.ticket.price,
-                ...(item.ticket.name === NUSC_PASS_TICKET_TYPE_NAMES["general-single"] && {
-                  zone: selectedGeneralZones[item.ticket._id],
-                }),
-              })),
+              tickets: Array.from(selectedTickets.values()).flatMap(item =>
+                (event.allowMultipleDates ? selectedVisitDates : [undefined]).map(selectedDate => ({
+                  ticketType: item.ticket.name,
+                  ticketTypeId: item.ticket._id,
+                  quantity: item.quantity,
+                  price: item.ticket.price,
+                  ...(selectedDate && { selectedDate }),
+                  ...(item.ticket.name === NUSC_PASS_TICKET_TYPE_NAMES["general-single"] && { zone: selectedGeneralZones[item.ticket._id] }),
+                }))
+              ),
               ...(isHornbillTicket && {
                 country: selectedCountry,
                 state: selectedState,
@@ -1074,15 +1083,14 @@ export default function CheckoutPage() {
                   event: event,
                   user: user,
                   ...((isHFEvent || isHMFEvent) && { selectedDate: selectedHornbillDate }),
-                  tickets: Array.from(selectedTickets.values()).map(item => ({
-                    ticketType: item.ticket.name,
-                    ticketTypeId: item.ticket._id,
-                    quantity: item.quantity,
-                    price: item.ticket.price,
-                    ...(item.ticket.name === NUSC_PASS_TICKET_TYPE_NAMES["general-single"] && {
-                      zone: selectedGeneralZones[item.ticket._id],
-                    }),
-                  })),
+                  tickets: Array.from(selectedTickets.values()).flatMap(item =>
+                    (event.allowMultipleDates ? selectedVisitDates : [undefined]).map(selectedDate => ({
+                      ticketType: item.ticket.name, ticketTypeId: item.ticket._id,
+                      quantity: item.quantity, price: item.ticket.price,
+                      ...(selectedDate && { selectedDate }),
+                      ...(item.ticket.name === NUSC_PASS_TICKET_TYPE_NAMES["general-single"] && { zone: selectedGeneralZones[item.ticket._id] }),
+                    }))
+                  ),
                   ...(isHornbillTicket && {
                     country: selectedCountry,
                     state: selectedState,
@@ -1452,6 +1460,21 @@ export default function CheckoutPage() {
                 <h2 className="text-lg font-bold text-gray-900 mb-2">{isFreeEvent ? 'Confirm RSVP' : 'Select Tickets'}</h2>
                 <p className="text-sm text-gray-600 mb-6">{isFreeEvent ? 'Confirm your attendance for this free event' : 'You can add up to 10 tickets only'}</p>
 
+                {event.allowMultipleDates && (
+                  <fieldset className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                    <legend className="px-2 font-bold text-emerald-950">Choose visit dates</legend>
+                    <p className="mb-3 text-sm text-emerald-900">Select one or more days. Ticket quantity applies to each selected day.</p>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {(event.activeDates || []).map(value => value.slice(0, 10)).filter(date => date >= new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())).map(date => (
+                        <button key={date} type="button" aria-pressed={selectedVisitDates.includes(date)}
+                          onClick={() => setSelectedVisitDates(prev => prev.includes(date) ? prev.filter(d => d !== date) : [...prev, date].sort())}
+                          className={`rounded-xl border px-3 py-3 text-sm font-semibold ${selectedVisitDates.includes(date) ? "border-emerald-800 bg-emerald-800 text-white" : "border-emerald-200 bg-white text-emerald-950"}`}>
+                          {new Date(date + "T12:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
                 {hornbillFeeSplit && (
                   <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
                     <label htmlFor="hornbill-attendance-date" className="mb-2 block text-sm font-semibold text-gray-900">

@@ -65,6 +65,7 @@ interface TicketType {
 
 interface Event {
   _id: string;
+  slug?: string;
   title: string;
   description: string;
   termsAndConditions?: string;
@@ -103,6 +104,27 @@ interface Event {
     fixedAmount?: number;
   };
   isFreeEvent?: boolean;
+}
+
+function NoelExcelExport({ eventId }: { eventId: string }) {
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    try {
+      const token = localStorage.getItem("admin_token");
+      const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+      const response = await fetch(`${api}/api/admin/bookings/export?eventIds=${encodeURIComponent(eventId)}`, {
+        headers: { Authorization: `Bearer ${token || ""}` }, credentials: "include",
+      });
+      if (!response.ok) throw new Error("Could not export sales");
+      const XLSX = await import("xlsx");
+      const workbook = XLSX.read(await response.text(), { type: "string", raw: true });
+      XLSX.writeFile(workbook, "Noel_Christmas_Wonderland_2026_Sales.xlsx");
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Could not export sales");
+    } finally { setBusy(false); }
+  };
+  return <Button type="button" variant="outline" size="sm" disabled={busy} onClick={download}>{busy ? "Exporting…" : "Export Excel"}</Button>;
 }
 
 export default function ApprovedEvents() {
@@ -741,6 +763,7 @@ export default function ApprovedEvents() {
                       <TableCell><span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800">{event.status.charAt(0).toUpperCase() + event.status.slice(1)}</span></TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
+                          {event.slug === "noel-christmas-wonderland-2026" && <NoelExcelExport eventId={event._id} />}
                           {/* Pause/Resume button */}
                           {event.status === 'approved' ? (
                             <Button type="button" variant="outline" size="sm" disabled={processingEventId === event._id} className="h-8 gap-1 text-amber-600 hover:bg-amber-50" onClick={() => handlePauseEvent(event._id)}>

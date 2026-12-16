@@ -1508,9 +1508,10 @@ router.post("/initiate", auth.protect, async (req, res) => {
     if (!parentId || bookings.some((item) => (
       (Boolean(item?.dailyEvent) && Boolean(item?.event)) ||
       String(isDailyEvent ? item?.dailyEvent || '' : item?.event || '') !== parentId ||
-      Boolean(item?.dailyEvent) !== isDailyEvent
+      Boolean(item?.dailyEvent) !== isDailyEvent ||
+      (isDailyEvent && String(item?.selectedDate || '') !== String(selectedDate || ''))
     ))) {
-      return res.status(400).json({ message: 'A checkout can contain tickets for one event.' });
+      return res.status(400).json({ message: 'A checkout can contain tickets for one event and one event date.' });
     }
 
     const requestedQuantity = bookings.reduce((sum, item) => sum + Number(item?.quantity || 0), 0);
@@ -1535,7 +1536,6 @@ router.post("/initiate", auth.protect, async (req, res) => {
         ticketTypeId: item.ticketType,
         quantity: item.quantity,
         price: item.price,
-        ...(isDailyEvent && item.selectedDate && { selectedDate: item.selectedDate }),
       })),
     };
     const Razorpay = require('razorpay');

@@ -64,7 +64,6 @@ interface DailyEvent {
     minutes: number;
   };
   activeDates: string[];
-  allowMultipleDates?: boolean;
   category: string;
   ticketTypes: TicketType[];
   bookingType?: "ticketed" | "rsvp" | "call_to_book";
@@ -100,7 +99,6 @@ export default function DailyEventCheckoutPage() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState<string>("");
-  const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [selectedTickets, setSelectedTickets] = useState<Map<string, { ticket: TicketType; quantity: number }>>(new Map());
   const [expandedTickets, setExpandedTickets] = useState<Set<string>>(new Set());
   const [isBooking, setIsBooking] = useState(false);
@@ -196,7 +194,7 @@ export default function DailyEventCheckoutPage() {
     initializeCheckout();
   }, [eventId, router]);
 
-  const subtotalAmount = Array.from(selectedTickets.values()).reduce((sum, item) => sum + (item.ticket.price * item.quantity), 0) * (event?.allowMultipleDates ? selectedDates.length : 1);
+  const subtotalAmount = Array.from(selectedTickets.values()).reduce((sum, item) => sum + (item.ticket.price * item.quantity), 0);
   const discountAmount = appliedCoupon?.discountAmount || 0;
   const payableAmount = Math.max(0, subtotalAmount - discountAmount);
 
@@ -500,13 +498,15 @@ export default function DailyEventCheckoutPage() {
         return;
       }
 
-      const bookings = (event?.allowMultipleDates ? selectedDates : [selectedDate]).flatMap(day =>
-        Array.from(selectedTickets.values()).map(item => ({
-          dailyEvent: event!._id, selectedDate: day, ticketType: item.ticket._id,
-          quantity: item.quantity, price: item.ticket.price,
-          total: item.ticket.price * item.quantity, isDailyEvent: true,
-        }))
-      );
+      const bookings = Array.from(selectedTickets.values()).map(item => ({
+        dailyEvent: event!._id,
+        selectedDate: selectedDate,
+        ticketType: item.ticket._id,
+        quantity: item.quantity,
+        price: item.ticket.price,
+        total: item.ticket.price * item.quantity,
+        isDailyEvent: true,
+      }));
 
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/bookings/free`, {
         method: "POST",
@@ -565,13 +565,15 @@ export default function DailyEventCheckoutPage() {
         return;
       }
 
-      const bookings = (event?.allowMultipleDates ? selectedDates : [selectedDate]).flatMap(day =>
-        Array.from(selectedTickets.values()).map(item => ({
-          dailyEvent: event!._id, selectedDate: day, ticketType: item.ticket._id,
-          quantity: item.quantity, price: item.ticket.price,
-          total: item.ticket.price * item.quantity, isDailyEvent: true,
-        }))
-      );
+      const bookings = Array.from(selectedTickets.values()).map(item => ({
+        dailyEvent: event!._id,
+        selectedDate: selectedDate,
+        ticketType: item.ticket._id,
+        quantity: item.quantity,
+        price: item.ticket.price,
+        total: item.ticket.price * item.quantity,
+        isDailyEvent: true,
+      }));
 
       const payload: any = { bookings };
       if (appliedCoupon) {
@@ -598,7 +600,7 @@ export default function DailyEventCheckoutPage() {
         amount: data.order.amount,
         currency: data.order.currency,
         name: event!.title,
-        description: event?.allowMultipleDates ? `Booking for ${selectedDates.length} days` : `Booking for ${format(new Date(selectedDate), "MMM dd, yyyy")}`,
+        description: `Booking for ${format(new Date(selectedDate), "MMM dd, yyyy")}`,
         order_id: data.order.id,
         handler: async (response: RazorpayResponse) => {
           await verifyPayment(response, data.bookingIds);
@@ -763,20 +765,7 @@ export default function DailyEventCheckoutPage() {
               <div className="bg-white rounded-lg shadow-sm p-6">
                 <h2 className="text-xl font-bold text-gray-900 mb-4">Select Date</h2>
                 <div className="space-y-3 ">
-                  {event.allowMultipleDates ? (
-                    <Calendar mode="multiple"
-                      selected={selectedDates.map(d => new Date(d))}
-                      onSelect={(days) => {
-                        const dates = (days || []).map(day => futureActiveDates.find(d => isSameDay(new Date(d), day))).filter((d): d is string => Boolean(d));
-                        setSelectedDates(dates);
-                        setSelectedDate(dates[0] || "");
-                      }}
-                      disabled={(date) => !isDateAvailable(date)}
-                      showOutsideDays={false} defaultMonth={minFutureActiveDate ?? today}
-                      fromDate={today} toDate={maxFutureActiveDate}
-                      className="rounded-md border bg-white lg:px-52"
-                    />
-                  ) : <Calendar
+                  <Calendar
                     mode="single"
                     selected={selectedDay}
                     onSelect={handleSelectDate}
@@ -786,21 +775,19 @@ export default function DailyEventCheckoutPage() {
                     fromDate={today}
                     toDate={maxFutureActiveDate}
                     className="rounded-md border bg-white lg:px-52"
-                  />}
-                  {event.allowMultipleDates ? (
-                    <p className="text-sm text-gray-600">{selectedDates.length ? selectedDates.map(d => format(new Date(d), "dd MMM")).join(", ") : "Select one or more dates. Price applies per person per day."}</p>
-                  ) : <p className="text-sm text-gray-600">
+                  />
+                  <p className="text-sm text-gray-600">
                     {selectedDate
                       ? format(new Date(selectedDate), "EEEE, MMMM dd, yyyy")
                       : "Select a  date"}
-                  </p>}
+                  </p>
 
                   {selectedDate && (
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => { handleClearDate(); setSelectedDates([]); }}
+                      onClick={handleClearDate}
                       className="w-fit"
                     >
                       Clear date
@@ -944,9 +931,9 @@ export default function DailyEventCheckoutPage() {
                   {Array.from(selectedTickets.values()).map(item => (
                     <div key={item.ticket._id} className="flex justify-between text-sm">
                       <span className="text-gray-600">
-                        {item.ticket.name} x {item.quantity}{event.allowMultipleDates ? ` × ${selectedDates.length} days` : ""}
+                        {item.ticket.name} x {item.quantity}
                       </span>
-                      <span className="font-semibold">₹{(item.ticket.price * item.quantity * (event.allowMultipleDates ? selectedDates.length : 1)).toFixed(2)}</span>
+                      <span className="font-semibold">₹{(item.ticket.price * item.quantity).toFixed(2)}</span>
                     </div>
                   ))}
                 </div>
