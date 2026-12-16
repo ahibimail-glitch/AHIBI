@@ -82,6 +82,8 @@ interface Event {
   banner: string;
   coverImage?: string;
   mobileBanner?: string;
+  allowMultipleDates?: boolean;
+  activeDates?: string[];
   gallery: Array<{ url: string; caption: string }>;
   organizer: EventOrganizer | null;
   artists: any[];
@@ -457,7 +459,10 @@ export default function EventDetailPage({ params }: EventDetailPageProps) {
 
   const startDT = formatDateTime(event.startDate);
   const endDT = event.endDate ? formatDateTime(event.endDate) : null;
-  const timeRange = endDT ? `${startDT.time} – ${endDT.time}` : `${startDT.time} Onwards`;
+  const timeRange = event.allowMultipleDates ? `From ${new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(new Date(event.startDate))} each day` : endDT ? `${startDT.time} – ${endDT.time}` : `${startDT.time} Onwards`;
+  const visitDateLabel = event.allowMultipleDates && event.activeDates?.length
+    ? `${new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(event.activeDates[0]))} – ${new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(event.activeDates[event.activeDates.length - 1]))}`
+    : startDT.date;
   const nuscMatchArtwork = getNuscMatchArtwork(event.slug);
 
   const priceRange = (() => {
@@ -470,9 +475,9 @@ export default function EventDetailPage({ params }: EventDetailPageProps) {
   })();
 
   const infoDetails = [
-    { icon: CalendarIcon, label: startDT.date },
+    { icon: CalendarIcon, label: visitDateLabel },
     { icon: Clock, label: timeRange },
-    { icon: MapPin, label: `${event.location.address}, ${event.location.city}` },
+    { icon: MapPin, label: event.location.address.toLowerCase().includes(event.location.city.toLowerCase()) ? event.location.address : `${event.location.address}, ${event.location.city}` },
     { icon: Ticket, label: priceRange, highlight: true },
   ];
 
@@ -924,7 +929,7 @@ export default function EventDetailPage({ params }: EventDetailPageProps) {
           <div className="bg-gray-50 rounded-2xl p-5 border border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <h3 className="font-bold text-gray-900">{event.title}</h3>
-              <p className="text-sm text-gray-500 mt-0.5">{startDT.date} · {startDT.time}</p>
+              <p className="text-sm text-gray-500 mt-0.5">{visitDateLabel} · {event.allowMultipleDates ? timeRange : startDT.time}</p>
               <p className="text-sm text-gray-400 mt-0.5">{event.location.city}</p>
             </div>
             {isVenueOnlyNuscMatch ? (
