@@ -62,12 +62,17 @@ export function getNuscMatchDateFromSlug(slug?: string) {
 
 export const NUSC_DEC_15_MATCH_SLUG = "nusc-home-match-20261215";
 
+export const NUSC_HOME_MATCH_POSTER = "/images/nusc-home-matches-poster.webp";
+
 export function getNuscMatchArtwork(slug?: string) {
-  if (slug !== NUSC_DEC_15_MATCH_SLUG) return null;
-  return {
-    poster: "/images/nusc-home-match-20261215-poster.webp",
-    banner: "/images/nusc-home-match-20261215-banner.webp",
-  } as const;
+  if (slug === NUSC_DEC_15_MATCH_SLUG) {
+    return {
+      poster: "/images/nusc-home-match-20261215-poster.webp",
+      banner: "/images/nusc-home-match-20261215-banner.webp",
+    } as const;
+  }
+  if (slug !== "nusc-home-matches" && !isNuscMatchDate(getNuscMatchDateFromSlug(slug) || "")) return null;
+  return { poster: NUSC_HOME_MATCH_POSTER, banner: NUSC_HOME_MATCH_POSTER } as const;
 }
 
 export function getNuscMatchPassSelectionUrl(
