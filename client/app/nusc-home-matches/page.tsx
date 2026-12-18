@@ -7,7 +7,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, CalendarDays, Clock3, MapPin, Phone, 
 import Navbar from "@/app/Navbar";
 import Footer from "@/app/Footer";
 import type { Event, EventsResponse } from "@/types/event";
-import { getNextNuscMatch, getNuscMatchSlug, isNuscVenueOnlyMatch, isNuscVenueOnlyMatchday, normalizeNuscMatchDate, normalizeNuscMatchDates, NUSC_HOME_MATCHES, NUSC_HOME_MATCHES_CHRONOLOGICAL, NUSC_MATCH_EVENT_SLUG_PREFIX } from "@/lib/nuscHomeMatches";
+import { getNextNuscMatch, getNuscMatchArtwork, getNuscMatchSlug, isNuscVenueOnlyMatch, isNuscVenueOnlyMatchday, normalizeNuscMatchDate, normalizeNuscMatchDates, NUSC_HOME_MATCHES, NUSC_HOME_MATCHES_CHRONOLOGICAL, NUSC_MATCH_EVENT_SLUG_PREFIX } from "@/lib/nuscHomeMatches";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const EXPLICITLY_HIDDEN_NUSC_MATCH_DATES = new Set(["2026-11-14"]);
 const isCompletedNuscMatchDate = (date: string) => {
@@ -230,6 +230,7 @@ export default function NuscHomeMatchesPage() {
     });
   };
   const nextMatch = getNextNuscMatch();
+  const nextArtwork = getNuscMatchArtwork(getNuscMatchSlug(nextMatch.date))!;
   const seasonTicketType = selectedPass === "general-season"
     ? "General Pass"
     : selectedPass === "premium-season"
@@ -494,8 +495,8 @@ export default function NuscHomeMatchesPage() {
               </a>
             </div>
             <div className="relative mx-auto mt-8 w-full max-w-[440px] lg:hidden">
-              <div className={`relative ${nextMatch.date === "2026-12-15" ? "aspect-[2/3]" : "aspect-video"} overflow-hidden rounded-2xl border border-white/20 shadow-2xl shadow-black/50`}>
-                <Image src={nextMatch.date === "2026-12-15" ? "/images/nusc-home-match-20261215-poster.webp" : "/images/nusc-home-match-series.svg"} alt={nextMatch.date === "2026-12-15" ? "NUSC vs Sreenidi Deccan FC, 15 December 2026" : "NUSC home fixtures"} fill priority sizes="(max-width: 640px) calc(100vw - 40px), 440px" className={nextMatch.date === "2026-12-15" ? "object-contain" : "object-cover"} />
+              <div className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-white/20 bg-[#e9e0d6] shadow-2xl shadow-black/50">
+                <Image src={nextArtwork.poster} alt="NUSC home fixtures" fill priority sizes="(max-width: 640px) calc(100vw - 40px), 440px" className="object-contain" />
               </div>
             </div>
             <div className="mt-8 hidden max-w-xl grid-cols-2 gap-x-5 gap-y-5 border-t border-white/20 pt-5 sm:mt-12 sm:grid sm:grid-cols-3 sm:gap-x-8 sm:pt-6">
@@ -507,8 +508,8 @@ export default function NuscHomeMatchesPage() {
 
           <div className="relative mx-auto hidden w-full max-w-2xl lg:block">
             <div className="absolute -inset-5 rounded-[2rem] border border-white/10" />
-            <div className={`relative ${nextMatch.date === "2026-12-15" ? "aspect-video" : "aspect-[2/3]"} overflow-hidden rounded-2xl border border-white/20 shadow-2xl shadow-black/50`}>
-              <Image src={nextMatch.date === "2026-12-15" ? "/images/nusc-home-match-20261215-banner.webp" : "/images/nusc-home-match-series.svg"} alt={nextMatch.date === "2026-12-15" ? "NUSC vs Sreenidi Deccan FC, 15 December 2026" : "NUSC home fixtures"} fill priority sizes="(max-width: 1280px) 50vw, 640px" className={nextMatch.date === "2026-12-15" ? "object-contain" : "object-cover"} />
+            <div className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-white/20 bg-[#e9e0d6] shadow-2xl shadow-black/50">
+              <Image src={nextArtwork.banner} alt="NUSC home fixtures" fill priority sizes="(max-width: 1280px) 50vw, 640px" className="object-contain" />
             </div>
           </div>
         </div>
