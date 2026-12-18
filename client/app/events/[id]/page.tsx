@@ -553,11 +553,11 @@ export default function EventDetailPage({ params }: EventDetailPageProps) {
 
 
               {/* Banner */}
-              <div className={`relative w-full ${nuscMatchArtwork || event.mobileBanner ? "aspect-[2/3] sm:aspect-video" : "aspect-video"} rounded-2xl overflow-hidden`}>
+              <div className={`relative w-full ${nuscMatchArtwork || event.mobileBanner ? "aspect-[2/3] sm:aspect-video" : "aspect-video"} rounded-2xl overflow-hidden ${nuscMatchArtwork ? "bg-[#e9e0d6]" : ""}`}>
                 {nuscMatchArtwork ? (
                   <picture className="absolute inset-0 block">
                     <source media="(min-width: 640px)" srcSet={nuscMatchArtwork.banner} />
-                    <Image src={nuscMatchArtwork.poster} alt={event.title} fill sizes="(max-width: 639px) 100vw, 66vw" className="object-cover" priority />
+                    <Image src={nuscMatchArtwork.poster} alt={event.title} fill sizes="(max-width: 639px) 100vw, 66vw" className="object-contain" priority />
                   </picture>
                 ) : event.mobileBanner ? (
                   <picture className="absolute inset-0 block">
