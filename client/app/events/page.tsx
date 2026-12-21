@@ -77,7 +77,7 @@ const EUPHORIA_FESTIVAL: Event = {
   _id: EUPHORIA_FESTIVAL_ID,
   title: "Euphoria Festival 2026",
   description: "The first-ever festival in Nagaland \u2014 music, culture, sports & lifestyle. 27\u201329 December, Avora Resort, Ch\u00fcmoukedima.",
-  banner: "/euphoria/euphoria-mobile.webp",
+  banner: "/euphoria/festival-2026.webp",
   category: "Music",
   startDate: "2026-12-27T10:00:00+05:30",
   endDate: "2026-12-29T23:00:00+05:30",
@@ -89,9 +89,9 @@ const EUPHORIA_FESTIVAL: Event = {
 };
 
 const EUPHORIA_FEATURE_HERO = {
-  url: "/euphoria/euphoria-desktop.webp",
-  width: 1600,
-  height: 900,
+  url: "/euphoria/festival-2026.webp",
+  width: 1536,
+  height: 2048,
   href: "/euphoria-festival-2026",
   alt: "Euphoria Festival 2026 — 27 to 29 December at Avora Resort, Chümoukedima",
 };
@@ -140,12 +140,12 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
       {/* Poster — fixed 2:3 so all event cards match (standard Ahibi poster ratio) */}
       <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl bg-gray-100 shadow-sm">
         <Image
-          src={event.slug === "noel-christmas-wonderland-2026" ? "/noel/mobile.webp" : getNuscMatchArtwork(event.slug)?.poster || event.banner || "/placeholder.svg"}
+          src={isEuphoriaFestival(event) ? "/euphoria/festival-2026.webp" : event.slug === "noel-christmas-wonderland-2026" ? "/noel/mobile.webp" : getNuscMatchArtwork(event.slug)?.poster || event.banner || "/placeholder.svg"}
           alt={event.title}
           fill
           sizes="(max-width: 640px) 50vw, 20vw"
           priority={index < 8}
-          className={`object-cover object-center transition-transform duration-500 group-hover:scale-105 ${isPast ? "grayscale-[40%]" : ""}`}
+          className={`${isEuphoriaFestival(event) ? "object-contain bg-[#191615]" : "object-cover object-center"} transition-transform duration-500 group-hover:scale-105 ${isPast ? "grayscale-[40%]" : ""}`}
         />
 
         {/* Gradient overlay */}
@@ -491,8 +491,18 @@ export default function EventsPage() {
                 transition={{ duration: 0.8 }}
                 className="relative w-full"
               >
-                {currentHero?.href ? (
-                  <Link href={currentHero.href} aria-label="Shop Hornbill Festival official merchandise" className="block">
+                {currentHero?.href === "/euphoria-festival-2026" ? (
+                  <Link href="/euphoria-festival-2026" className="mx-auto grid max-w-6xl items-center gap-5 bg-[#191615] px-5 py-5 text-[#f6ead6] md:grid-cols-[1fr_240px] md:px-12 lg:grid-cols-[1fr_300px]">
+                    <div>
+                      <p className="text-xs font-bold tracking-[0.18em] text-orange-300">NOVA ENTERTAINMENT NAGALAND · FIRST EDITION</p>
+                      <h2 className="mt-3 text-4xl font-black uppercase leading-none md:text-6xl">Euphoria <span className="text-[#e34a2b]">Festival 2026</span></h2>
+                      <p className="mt-3 text-sm md:text-lg">27–29 December · Avora Resort, Chümoukedima</p>
+                      <span className="mt-4 inline-block rounded-lg bg-[#c63720] px-4 py-2 text-sm font-bold text-white">Explore festival →</span>
+                    </div>
+                    <img src="/euphoria/festival-2026.webp" alt="Euphoria Festival 2026 official poster" className="mx-auto max-h-72 w-auto max-w-full rounded-lg object-contain md:max-h-80" />
+                  </Link>
+                ) : currentHero?.href ? (
+                  <Link href={currentHero.href} aria-label="Explore featured event" className="block">
                     {heroImage}
                   </Link>
                 ) : heroImage}
