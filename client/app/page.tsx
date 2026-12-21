@@ -150,6 +150,7 @@ const uniqueEventsByTitleAndDay = (items: Event[]) => {
 }
 
 const getRecommendedEventBanner = (event: Pick<Event, "banner" | "title" | "slug">) => {
+  if (`${event.title || ""} ${event.slug || ""}`.toLowerCase().includes("euphoria")) return "/euphoria/festival-2026.webp"
   if (event.slug === "noel-christmas-wonderland-2026") return "/noel/mobile.webp"
   // The homepage's NUSC series card uses a stable series slug, so resolve its poster
   // from the next fixture date. Individual match cards still use their own exact slug.
@@ -231,7 +232,7 @@ const DailyEventCard = ({ event }: { event: DailyEvent }) => {
           alt={title}
           fill
           sizes="(max-width: 639px) 43vw, 20vw"
-          className="object-cover object-center transition-transform duration-300 group-hover:scale-105"
+          className={getRecommendedEventBanner(event) === "/euphoria/festival-2026.webp" ? "object-contain bg-[#191615]" : "object-cover object-center transition-transform duration-300 group-hover:scale-105"}
         />
         <div className="absolute bottom-0 left-0 right-0 bg-black/90 py-1 px-2">
           <p className="text-[10px] text-white text-center font-medium truncate">
@@ -916,7 +917,7 @@ function LegacyHomePage() {
                                 alt={event.title}
                                 fill
                                 sizes="(max-width: 639px) 43vw, 20vw"
-                                className="object-cover object-center"
+                                className={getRecommendedEventBanner(event) === "/euphoria/festival-2026.webp" ? "object-contain bg-[#191615]" : "object-cover object-center"}
                               />
                               {!!formatDayDate((event as any)?.startDate) && (
                                 <div className="absolute bottom-0 left-0 right-0 bg-black/90 py-1 px-2">
@@ -951,7 +952,7 @@ function LegacyHomePage() {
                               alt={event.title}
                               fill
                               sizes="20vw"
-                              className="object-cover object-center transition-transform duration-300 group-hover:scale-105"
+                              className={getRecommendedEventBanner(event) === "/euphoria/festival-2026.webp" ? "object-contain bg-[#191615]" : "object-cover object-center transition-transform duration-300 group-hover:scale-105"}
                             />
                             {!!formatDayDate((event as any)?.startDate) && (
                               <div className="absolute bottom-0 left-0 right-0 bg-black/90 py-1 px-2">
@@ -1060,7 +1061,7 @@ function LegacyHomePage() {
                           alt={event.title}
                           fill
                           sizes="(max-width: 639px) 43vw, 20vw"
-                          className="object-cover object-center transition-transform duration-300 group-hover:scale-105"
+                          className={getRecommendedEventBanner(event) === "/euphoria/festival-2026.webp" ? "object-contain bg-[#191615]" : "object-cover object-center transition-transform duration-300 group-hover:scale-105"}
                         />
                         {!!formatDayDate((event as any)?.startDate) && (
                           <div className="absolute bottom-0 left-0 right-0 bg-black/90 py-1 px-2">
@@ -1094,7 +1095,7 @@ function LegacyHomePage() {
                         alt={event.title}
                         fill
                         sizes="20vw"
-                        className="object-cover object-center transition-transform duration-300 group-hover:scale-105"
+                        className={getRecommendedEventBanner(event) === "/euphoria/festival-2026.webp" ? "object-contain bg-[#191615]" : "object-cover object-center transition-transform duration-300 group-hover:scale-105"}
                       />
                       {!!formatDayDate((event as any)?.startDate) && (
                         <div className="absolute bottom-0 left-0 right-0 bg-black/90 py-1 px-2">
@@ -1171,7 +1172,7 @@ function LegacyHomePage() {
                         alt={event.title}
                         fill
                         sizes="20vw"
-                        className="object-cover object-center transition-transform duration-500 group-hover:scale-110"
+                        className={getRecommendedEventBanner(event) === "/euphoria/festival-2026.webp" ? "object-contain bg-[#191615]" : "object-cover object-center transition-transform duration-500 group-hover:scale-110"}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                     </div>
@@ -1221,7 +1222,7 @@ function LegacyHomePage() {
                         alt={event.title}
                         fill
                         sizes="20vw"
-                        className="object-cover object-center transition-transform duration-500 group-hover:scale-110"
+                        className={getRecommendedEventBanner(event) === "/euphoria/festival-2026.webp" ? "object-contain bg-[#191615]" : "object-cover object-center transition-transform duration-500 group-hover:scale-110"}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                     </div>

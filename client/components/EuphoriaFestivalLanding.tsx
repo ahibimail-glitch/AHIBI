@@ -2,13 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, CalendarDays, Check, MapPin, Tent, Ticket } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, MapPin, Tent, Ticket } from "lucide-react";
 import Navbar from "@/app/Navbar";
 import Footer from "@/app/Footer";
 
-type PublicEvent = { _id: string; title?: string; slug?: string; startDate?: string };
-
+type PublicEvent = { _id: string; title?: string; slug?: string };
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+const programme = [
+  { date: "27 December", day: "Day 1", items: ["Opening ceremony", "Open Solo Dance Competition", "Open Solo Singing Competition", "Followed by DJ"] },
+  { date: "28 December", day: "Day 2", items: ["Arm Wrestling Competition", "Mr. Euphoria 2026 (Bodybuilding)", "Followed by DJ"] },
+  { date: "29 December", day: "Day 3", items: ["Cosplay Competition", "Tug of War", "Miss Euphoria 2026", "Followed by DJ"] },
+];
 
 export default function EuphoriaFestivalLanding() {
   const [eventId, setEventId] = useState<string | null>(null);
@@ -43,27 +48,48 @@ export default function EuphoriaFestivalLanding() {
     <main className="euphoria-page">
       <Navbar />
       <section className="euphoria-hero" aria-labelledby="euphoria-title">
-        <picture className="euphoria-artwork">
-          <source media="(max-width: 760px)" srcSet="/euphoria/euphoria-mobile.webp" />
-          <img src="/euphoria/euphoria-desktop.webp" alt="Euphoria Festival, 27–29 December 2026 at Avora Resort, Nagaland" fetchPriority="high" />
-        </picture>
-        <div className="euphoria-shade" />
-        <div className="euphoria-hero-copy">
-          <span className="euphoria-kicker"><span /> FIRST EDITION · NAGALAND</span>
-          <h1 id="euphoria-title">Three days.<br />One wild escape.</h1>
-          <p>Music · Culture · Sports · Lifestyle</p>
-          <a className="euphoria-cta" href="#passes">Explore tickets <ArrowDown size={17} /></a>
+        <div className="hero-inner">
+          <div className="hero-copy">
+            <span className="eyebrow">NOVA ENTERTAINMENT NAGALAND · FIRST EDITION</span>
+            <h1 id="euphoria-title">Euphoria<br /><em>Festival 2026</em></h1>
+            <p className="hero-subtitle">Music / Culture / Competition</p>
+            <div className="hero-facts">
+              <p><CalendarDays size={20} /> 27–29 December 2026</p>
+              <p><MapPin size={20} /> Avora Resort, Seitheke Basa, Chümoukedima</p>
+            </div>
+            <div className="hero-actions">
+              <a className="primary" href="#passes">Tickets & camping <ArrowRight size={17} /></a>
+              <a className="secondary" href="#programme">View programme</a>
+            </div>
+          </div>
+          <img className="main-poster" src="/euphoria/festival-2026.webp" alt="Euphoria Festival 2026 official poster with the three-day programme" fetchPriority="high" />
         </div>
-        <div className="euphoria-date-pill"><CalendarDays size={17} /> 27–29 December 2026</div>
       </section>
 
-      <section className="euphoria-intro">
-        <div>
-          <span className="euphoria-eyebrow">THE FIRST EVER FESTIVAL IN NAGALAND</span>
-          <h2>Make a weekend of it.</h2>
-          <p>Spend three December days at Avora Resort for music, culture, competitions, DJ nights, riverside camping and more.</p>
+      <section className="programme" id="programme">
+        <div className="section-heading">
+          <span className="eyebrow">27–29 DECEMBER</span>
+          <h2>Festival programme</h2>
         </div>
-        <div className="euphoria-place"><MapPin size={19} /><span><strong>Avora Resort</strong><br />Seitheke Basa, Chümoukedima, Nagaland</span></div>
+        <div className="day-grid">
+          {programme.map((day) => (
+            <article className="day-card" key={day.day}>
+              <span className="eyebrow">{day.day}</span>
+              <h3>{day.date}</h3>
+              <ul>{day.items.map((item) => <li key={item}><Check size={15} />{item}</li>)}</ul>
+            </article>
+          ))}
+        </div>
+        <article className="feature-row dance-feature">
+          <img src="/euphoria/dance-day-1.jpg" alt="Open Solo Dance Competition poster, 27 December at 5 PM" loading="lazy" />
+          <div>
+            <span className="eyebrow">DAY 1 · COMPETITION SPOTLIGHT</span>
+            <h3>Open Solo Dance Competition</h3>
+            <p>27 December 2026 · 5 PM onwards</p>
+            <p>Avora Resort, Seitheke Basa, Chümoukedima</p>
+            <a className="text-link" href="#passes">Explore passes <ArrowRight size={16} /></a>
+          </div>
+        </article>
       </section>
 
       <section className="euphoria-pricing" id="passes">
@@ -114,57 +140,92 @@ export default function EuphoriaFestivalLanding() {
         {!eventId && <p className="euphoria-booking-status" role="status">Online booking is being connected. You can view the festival listing on AHIBI.</p>}
       </section>
 
-      <section className="euphoria-highlights">
-        <div><span className="euphoria-eyebrow">THREE DAYS OF</span><h2>Big energy.<br />Open skies.</h2><p>Bring your people, find your rhythm and make the riverside your home for the weekend.</p></div>
-        <ul>
-          {["Solo Dance Battle", "Rap Battle", "Miss & Mr. Euphoria 2026", "Cosplay Competition", "Sand Volleyball", "Amateur Boxing", "Arm Wrestling & Tug-of-War", "DJ Nights, Bull Ride & Ethnic Food"].map((item) => <li key={item}><Check size={16} />{item}</li>)}
-        </ul>
-      </section>
 
-      <section className="euphoria-bottom-cta">
-        <p className="euphoria-eyebrow">27–29 DECEMBER 2026 · AVORA RESORT</p>
-        <h2>Your December story starts here.</h2>
-        <Link href={bookingHref} className="euphoria-cta">Book tickets & camping<ArrowRight size={17} /></Link>
+      <section className="venue-section">
+        <article className="feature-row venue-feature">
+          <div>
+            <span className="eyebrow">FESTIVAL VENUE</span>
+            <h2>Avora Resort</h2>
+            <p><MapPin size={18} /> Seitheke Basa, Chümoukedima, Nagaland</p>
+            <p>Home of Euphoria Festival, 27–29 December 2026.</p>
+          </div>
+          <img src="/euphoria/venue.webp" alt="Avora Resort and Homestay festival venue poster" loading="lazy" />
+        </article>
+      </section>
+      <section className="bottom-cta">
+        <span className="eyebrow">EUPHORIA FESTIVAL 2026</span>
+        <h2>Join the festival</h2>
+        <Link className="primary" href={bookingHref}>Book tickets & camping <ArrowRight size={17} /></Link>
       </section>
       <Footer />
-
       <style jsx>{`
-        .euphoria-page{min-height:100vh;background:#f5f8f3;color:#123b35;overflow:hidden}
-        .euphoria-hero{height:min(850px,calc(100svh - 65px));min-height:620px;position:relative;isolation:isolate;background:#267d72;display:flex;align-items:flex-end}
-        .euphoria-artwork,.euphoria-artwork img{position:absolute;inset:0;width:100%;height:100%}
-        .euphoria-artwork img{object-fit:cover;object-position:center;animation:euphoria-reveal 1s ease-out both}
-        .euphoria-shade{position:absolute;inset:0;background:linear-gradient(90deg,#072e2bce 0%,#0b39307a 45%,transparent 85%),linear-gradient(0deg,#092a2790 0%,transparent 55%)}
-        .euphoria-hero-copy{position:relative;color:#fff;padding:70px clamp(24px,8vw,120px);max-width:900px;animation:euphoria-rise .75s .1s both}
-        .euphoria-kicker{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:800;letter-spacing:.18em}.euphoria-kicker span{width:8px;height:8px;background:#ffd77b;border-radius:50%;box-shadow:0 0 15px #ffd77b}
-        .euphoria-hero h1{font-size:clamp(48px,8vw,100px);line-height:.92;letter-spacing:-.065em;margin:24px 0 14px;text-wrap:balance}
-        .euphoria-hero-copy>p{font-size:clamp(13px,2vw,19px);letter-spacing:.2em;font-weight:750;text-transform:uppercase}
-        .euphoria-cta{display:inline-flex;align-items:center;gap:10px;border-radius:999px;background:#a83c25;color:#fff;text-decoration:none;padding:15px 21px;font-size:13px;font-weight:800;box-shadow:0 12px 30px #102f2d42;transition:transform .2s,background .2s}.euphoria-cta:hover{transform:translateY(-2px);background:#8d301e}
-        .euphoria-hero-copy .euphoria-cta{margin-top:22px}
-        .euphoria-date-pill{position:absolute;right:clamp(20px,7vw,100px);top:36px;display:flex;align-items:center;gap:8px;border:1px solid #ffffff70;border-radius:999px;background:#123d3585;color:#fff;padding:12px 17px;font-size:12px;font-weight:750;backdrop-filter:blur(10px)}
-        .euphoria-intro{max-width:1120px;margin:auto;padding:82px 24px 70px;display:flex;align-items:flex-end;justify-content:space-between;gap:35px}
-        .euphoria-eyebrow{font-size:10px;line-height:1.4;font-weight:900;letter-spacing:.17em;color:#a33c28}
-        .euphoria-intro h2,.euphoria-section-heading h2,.euphoria-highlights h2,.euphoria-bottom-cta h2{font-size:clamp(35px,5vw,59px);line-height:1;letter-spacing:-.06em;margin:14px 0}
-        .euphoria-intro p,.euphoria-highlights p{max-width:590px;color:#5c7068;line-height:1.7;font-size:15px}
-        .euphoria-place{display:flex;gap:10px;align-items:flex-start;min-width:245px;font-size:12px;line-height:1.7;color:#63756f}.euphoria-place :global(svg){color:#a33c28;flex:none;margin-top:3px}.euphoria-place strong{font-size:14px;color:#163b34}
-        .euphoria-pricing{background:#e8f0e8;padding:82px 24px 78px}
-        .euphoria-section-heading{text-align:center;max-width:690px;margin:0 auto 34px}.euphoria-section-heading p{margin:0;color:#5e7068;font-size:14px;line-height:1.6}
-        .euphoria-cards{max-width:1120px;margin:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-        .euphoria-card{background:#fff;border:1px solid #dbe6dc;border-radius:20px;padding:25px;box-shadow:0 14px 35px #153e3410;display:flex;flex-direction:column;min-height:375px}
-        .euphoria-ticket-card{border-color:#cfad6e;box-shadow:0 18px 45px #85622318}.euphoria-tent-card{background:#123b35;color:#fff;border-color:#123b35}
-        .euphoria-card-icon{width:42px;height:42px;border-radius:13px;background:#e8f0e8;color:#a33c28;display:grid;place-items:center}.euphoria-tent-card .euphoria-card-icon{background:#ffffff18;color:#ffe49a}
-        .euphoria-card-label{font-size:9px;font-weight:900;letter-spacing:.16em;color:#a33c28;margin:20px 0 5px}.euphoria-tent-card .euphoria-card-label{color:#f3d68a}
-        .euphoria-card h3{font-size:23px;letter-spacing:-.04em;margin:0 0 16px}.euphoria-price-list{display:grid;gap:0;border-top:1px solid #e5ece5}.euphoria-price-list>div{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #e5ece5;padding:13px 0;font-size:13px}.euphoria-price-list span{color:#65776f}.euphoria-price-list strong{font-size:17px;color:#153e35;white-space:nowrap}.euphoria-tent-card .euphoria-price-list{border-color:#ffffff2a}.euphoria-tent-card .euphoria-price-list>div{border-color:#ffffff2a}.euphoria-tent-card .euphoria-price-list span{color:#d2e1d8}.euphoria-tent-card .euphoria-price-list strong{color:#fff}
-        .euphoria-card-note{font-size:11px;color:#77877f;line-height:1.55;margin:12px 0}.euphoria-tent-card .euphoria-card-note{color:#d2e1d8}
-        .euphoria-card-link{display:inline-flex;align-items:center;gap:7px;margin-top:auto;padding-top:14px;color:#a33c28;text-decoration:none;font-size:12px;font-weight:850}.euphoria-tent-card .euphoria-card-link{color:#ffe49a}
-        .euphoria-included{display:flex;align-items:center;gap:7px;color:#446d4d;font-size:11px;font-weight:750;margin-top:auto;padding-top:12px}
-        .euphoria-capacity{display:flex;justify-content:center;align-items:center;gap:8px;color:#4d6759;font-size:12px;font-weight:750;margin:24px 0 0}.euphoria-capacity :global(svg){color:#a33c28}
-        .euphoria-booking-status{text-align:center;font-size:12px;color:#65776f;margin:13px 0 0}
-        .euphoria-highlights{max-width:1120px;margin:auto;padding:92px 24px;display:grid;grid-template-columns:1fr 1fr;gap:70px;align-items:center}.euphoria-highlights h2{font-size:clamp(44px,6vw,72px)}
-        .euphoria-highlights ul{display:grid;grid-template-columns:1fr 1fr;gap:13px 22px;list-style:none;padding:0;margin:0}.euphoria-highlights li{display:flex;gap:9px;align-items:flex-start;color:#34584d;font-size:13px;line-height:1.45}.euphoria-highlights li :global(svg){color:#a33c28;flex:none}
-        .euphoria-bottom-cta{background:#123b35;color:#fff;text-align:center;padding:75px 20px 84px}.euphoria-bottom-cta h2{font-size:clamp(34px,5vw,58px);margin:17px 0 25px}.euphoria-bottom-cta .euphoria-eyebrow{color:#f3d68a}
-        @keyframes euphoria-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}@keyframes euphoria-reveal{from{opacity:.7;transform:scale(1.025)}to{opacity:1;transform:scale(1)}}
-        @media(max-width:760px){.euphoria-hero{height:auto;min-height:0;max-height:none;display:block}.euphoria-artwork{position:relative;display:block;inset:auto;width:100%;height:auto;aspect-ratio:5/8}.euphoria-artwork img{object-fit:contain;object-position:center;animation:none}.euphoria-shade,.euphoria-hero-copy,.euphoria-date-pill{display:none}.euphoria-hero-copy{padding:42px 23px 52px}.euphoria-hero h1{font-size:clamp(48px,13vw,74px)}.euphoria-date-pill{top:16px;left:18px;right:auto;padding:10px 13px;font-size:11px}.euphoria-intro{padding:58px 22px;display:block}.euphoria-place{margin-top:24px}.euphoria-pricing{padding:62px 18px}.euphoria-cards{grid-template-columns:1fr;max-width:480px}.euphoria-card{min-height:0}.euphoria-highlights{padding:66px 22px;grid-template-columns:1fr;gap:26px}.euphoria-highlights ul{grid-template-columns:1fr 1fr;gap:14px 12px}.euphoria-bottom-cta{padding:62px 22px 68px}}
-        @media(prefers-reduced-motion:reduce){.euphoria-hero-copy,.euphoria-artwork img{animation:none}.euphoria-cta{transition:none}}
+        .euphoria-page{background:#f7f3ec;color:#211d1a;min-height:100vh}
+        .euphoria-hero{background:radial-gradient(ellipse at 12% 75%,#3b1d17 0%,#171615 58%);color:#f6ead6;border-bottom:4px solid #c83b24}
+        .hero-inner{max-width:1200px;margin:auto;display:grid;grid-template-columns:1fr minmax(270px,420px);gap:clamp(30px,6vw,100px);align-items:center;padding:38px clamp(22px,5vw,70px)}
+        .hero-copy{padding:18px 0}
+        .eyebrow{display:block;font-size:11px;font-weight:850;letter-spacing:.15em;line-height:1.5;color:#a73320}
+        .hero-copy .eyebrow,.bottom-cta .eyebrow{color:#f19c77}
+        h1,h2,h3,p{margin:0}
+        h1{font-size:clamp(52px,8vw,106px);font-weight:900;line-height:.88;letter-spacing:-.07em;text-transform:uppercase;margin:23px 0}
+        h1 em{font-style:normal;color:#e34a2b;font-size:.58em;letter-spacing:-.045em}
+        .hero-subtitle{font-size:clamp(14px,2vw,21px);letter-spacing:.13em;text-transform:uppercase;font-weight:700;color:#d2bdab}
+        .hero-facts{display:grid;gap:12px;margin:27px 0}
+        .hero-facts p,.venue-feature p{display:flex;align-items:flex-start;gap:10px;line-height:1.5}
+        .hero-facts :global(svg){color:#ef7851;flex:none}
+        .hero-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+        .primary,.secondary{display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:8px;padding:14px 18px;font-weight:800;text-decoration:none;font-size:14px}
+        .primary{background:#c63720;color:white}.primary:hover{background:#a72d1a}
+        .secondary{border:1px solid #aa9383;color:#f6ead6}.secondary:hover{background:#ffffff15}
+        .main-poster{display:block;width:100%;max-height:620px;object-fit:contain;border-radius:10px;box-shadow:0 18px 50px #0007}
+        .programme,.venue-section{max-width:1200px;margin:auto;padding:64px clamp(20px,5vw,64px)}
+        .section-heading{margin-bottom:25px}
+        h2{font-size:clamp(34px,5vw,58px);line-height:1.02;letter-spacing:-.055em;font-weight:850;margin:8px 0}
+        h3{font-size:clamp(22px,2.8vw,31px);line-height:1.12;letter-spacing:-.035em;margin:8px 0}
+        .day-grid,.euphoria-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+        .day-card,.euphoria-card{border:1px solid #e1d4c6;background:#fffaf3;border-radius:16px;padding:23px}
+        .day-card{border-top:4px solid #c63720}
+        .day-card ul{padding:0;list-style:none;margin:16px 0 0;display:grid;gap:11px}
+        .day-card li{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.45}
+        .day-card :global(svg),.text-link{color:#a73320}.day-card :global(svg){flex:none;margin-top:3px}
+        .feature-row{display:grid;grid-template-columns:minmax(150px,260px) 1fr;gap:clamp(22px,4vw,55px);align-items:center;background:#211d1a;color:#f6ead6;border-radius:18px;padding:clamp(18px,3vw,35px);margin-top:30px}
+        .feature-row img{width:100%;height:auto;display:block;border-radius:9px}
+        .feature-row .eyebrow,.feature-row .text-link{color:#f19c77}
+        .feature-row p{line-height:1.6;margin:8px 0;color:#d9c9b7}
+        .text-link,.euphoria-card-link{display:inline-flex;align-items:center;gap:8px;font-weight:800;text-decoration:none;margin-top:12px}
+        .euphoria-pricing{background:#ece3d7;padding:60px clamp(20px,5vw,64px)}
+        .euphoria-section-heading{text-align:center;max-width:680px;margin:0 auto 28px}
+        .euphoria-section-heading p{line-height:1.6;color:#61554c}
+        .euphoria-cards{max-width:1072px;margin:auto}
+        .euphoria-card{display:flex;flex-direction:column;min-width:0}
+        .euphoria-ticket-card{border-color:#c63720}
+        .euphoria-tent-card{background:#211d1a;color:#f6ead6;border-color:#211d1a}
+        .euphoria-card-icon{color:#b13220;margin-bottom:14px}
+        .euphoria-card-label{font-size:10px;letter-spacing:.12em;font-weight:800;color:#a73320}
+        .euphoria-tent-card .euphoria-card-label{color:#f19c77}
+        .euphoria-price-list{margin:12px 0;display:grid}
+        .euphoria-price-list>div{display:flex;justify-content:space-between;gap:8px;padding:11px 0;border-bottom:1px solid #92857755;font-size:14px}
+        .euphoria-price-list strong{white-space:nowrap}
+        .euphoria-card-note,.euphoria-included{font-size:12px;line-height:1.55;margin:8px 0}
+        .euphoria-included,.euphoria-capacity{display:flex;align-items:center;gap:8px}
+        .euphoria-card-link{color:#b13220}.euphoria-tent-card .euphoria-card-link{color:#f19c77}
+        .euphoria-capacity,.euphoria-booking-status{font-size:12px;line-height:1.5;max-width:1072px;margin:18px auto 0}
+        .venue-feature{grid-template-columns:1fr minmax(150px,260px);margin:0}
+        .venue-section{padding-top:45px;padding-bottom:45px}
+        .bottom-cta{background:#211d1a;color:#f6ead6;text-align:center;padding:48px 20px}
+        .bottom-cta .primary{margin-top:18px}
+        @media(max-width:760px){
+          .hero-inner{grid-template-columns:1fr;gap:20px;padding:25px 18px}
+          .hero-copy{padding:5px 0}
+          .main-poster{max-width:420px;margin:auto;max-height:none}
+          .hero-facts{margin:18px 0}
+          .day-grid,.euphoria-cards{grid-template-columns:1fr}
+          .programme,.venue-section{padding:36px 18px}
+          .feature-row,.venue-feature{grid-template-columns:1fr}
+          .feature-row img{max-width:320px;margin:auto}
+          .venue-feature img{grid-row:2}
+          .euphoria-pricing{padding:36px 18px}
+        }
+        @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
       `}</style>
     </main>
   );
