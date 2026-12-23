@@ -307,7 +307,7 @@ export default function DailyEventDetailPage({ params }: DailyEventDetailPagePro
                     <div className="flex items-start gap-3 bg-gray-50 rounded-xl p-3.5 border border-gray-100">
                       <AlertCircle size={17} className="text-red-500 mt-0.5 shrink-0" />
                       <p className="text-sm text-gray-600">
-                        Carry a valid photo ID — it may be required at the venue. 
+                        Carry a valid photo ID — it may be required at the venue. Refunds are applicable as per the organizer’s/event’s terms and conditions.
                       </p>
                     </div>
 
