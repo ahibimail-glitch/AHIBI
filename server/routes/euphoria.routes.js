@@ -3,9 +3,15 @@ const router = express.Router();
 const controller = require('../controllers/euphoriaController');
 const { protect, authorize } = require('../middlewares/auth');
 const scannerAuth = require('../middlewares/scannerAuth');
+const euphoriaOrganizerAuth = require('../middlewares/euphoriaOrganizerAuth');
+const organiserController = require('../controllers/euphoriaOrganizerController');
 
 // ---- Public ----
 router.get('/config', controller.getPublicConfig);
+
+// ---- Euphoria organiser sales dashboard ----
+router.post('/organiser/login', organiserController.login);
+router.get('/organiser/dashboard', euphoriaOrganizerAuth, organiserController.dashboard);
 
 // ---- Buyer (logged-in user) ----
 router.post('/order', protect, controller.createOrder);
