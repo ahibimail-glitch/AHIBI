@@ -379,6 +379,16 @@ const getPublicEvents = async (req, res) => {
       ];
     }
 
+    // Noel should leave every public surface once its final day ends, even when
+    // the caller asks for past events. Keep a one-second cushion because the
+    // stored endDate is 23:59:59.000 in the event timezone.
+    query.$and = [...(query.$and || []), {
+      $or: [
+        { slug: { $ne: 'noel-christmas-wonderland-2026' } },
+        { slug: 'noel-christmas-wonderland-2026', endDate: { $gte: new Date(Date.now() - 1000) } },
+      ],
+    }];
+
     // Add filters if provided
     if (category) {
       query.category = category;
@@ -640,6 +650,14 @@ const getPublicEventById = async (req, res) => {
       }
       
       return ApiResponse.forbidden(res, errorMessage);
+    }
+
+    if (
+      event.slug === 'noel-christmas-wonderland-2026' &&
+      event.endDate &&
+      new Date(event.endDate).getTime() + 1000 < Date.now()
+    ) {
+      return ApiResponse.notFound(res, 'Event not found');
     }
 
     console.log('Event retrieved successfully:', event._id);
