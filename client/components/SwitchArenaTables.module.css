@@ -234,3 +234,13 @@
 @keyframes holdNoticeLift { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media(max-width: 420px) { .holdNoticeActions { grid-template-columns: 1fr; } }
 @media(prefers-reduced-motion: reduce) { .holdNoticeOverlay, .holdNotice { animation: none; } }
+
+
+.seatsHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.clearSeats { border: 0; padding: 4px 0; background: transparent; color: #65368d; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.clearSeats:disabled { opacity: .45; cursor: default; }
+.multiBookingNote { margin: 10px 0 4px; padding: 10px 12px; border-radius: 11px; background: #f6f1fb; color: #5e4d6d; font-size: 12px; line-height: 1.45; }
+.bookedTickets { display: grid; gap: 8px; margin: 14px 0; padding: 12px; border: 1px solid #e6dcef; border-radius: 12px; background: #fbf8ff; color: var(--ink); font-size: 12px; }
+.bookedTickets > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid #eee5f4; }
+.bookedTickets > div button { border: 0; background: transparent; color: #65368d; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.secondaryAction { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 42px; margin-top: 8px; border: 1px solid #d9c7e8; border-radius: 11px; background: #fff; color: #59377c; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
