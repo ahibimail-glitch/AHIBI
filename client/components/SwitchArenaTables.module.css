@@ -208,8 +208,8 @@
 
 
 /* Let the supplied Switch mark sit softly behind the event banner content. */
-.heroWatermark { position: absolute; z-index: 0; top: 2%; right: max(2%, calc((100vw - 1280px) / 2)); width: clamp(260px, 30vw, 430px); height: min(600px, 125%); opacity: .22; pointer-events: none; }
+.heroWatermark { position: absolute; z-index: 0; top: 2%; right: max(2%, calc((100vw - 1280px) / 2)); width: clamp(260px, 30vw, 430px); height: min(600px, 125%); opacity: .28; pointer-events: none; }
 .heroWatermark img { width: 100%; height: 100%; object-fit: contain; object-position: center; }
 @media (max-width: 560px) {
-  .heroWatermark { top: 7%; right: -18px; width: 226px; height: 339px; opacity: .19; }
+  .heroWatermark { top: 7%; right: -18px; width: 226px; height: 339px; opacity: .24; }
 }
