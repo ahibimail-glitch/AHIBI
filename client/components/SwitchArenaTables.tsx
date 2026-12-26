@@ -14,17 +14,15 @@ type Guide = "manager" | "waiter" | "chef";
 type FoodChoice = "chilli-chicken" | "pork-bhujia" | "salt-corn" | "dragon-paneer";
 type PaidTicket = { bookingRef: string; qrCode: string; ticketType: string; eventId: string };
 type PaymentProof = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
-declare global {
-  interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => { open: () => void; on: (event: string, callback: (payload: any) => void) => void };
-  }
-}
+type RazorpayCheckout = new (options: Record<string, unknown>) => { open: () => void; on: (event: string, callback: (payload: any) => void) => void };
+const getRazorpay = () => (window as Window & { Razorpay?: RazorpayCheckout }).Razorpay;
+
 async function loadRazorpay() {
-  if (window.Razorpay) return true;
+  if (getRazorpay()) return true;
   return new Promise<boolean>((resolve) => {
     const script = document.createElement("script");
     script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onload = () => resolve(Boolean(getRazorpay()));
     script.onerror = () => resolve(false);
     document.body.appendChild(script);
   });
@@ -225,7 +223,7 @@ export default function SwitchArenaTables() {
       if (!response.ok || !result.success) throw new Error(result.message || "Could not start table payment.");
       setBookingRef(result.data.bookingRef);
       if (!(await loadRazorpay())) throw new Error("Payment checkout could not load. Please try again.");
-      const checkout = new window.Razorpay!({
+      const checkout = new (getRazorpay()!)({
         key: result.data.key, amount: result.data.amount, currency: result.data.currency,
         name: "AHIBI · Switch Arena", description: result.data.description, order_id: result.data.orderId,
         prefill: result.data.prefill, theme: { color: "#6f3aa6" },
