@@ -17,7 +17,7 @@ type SavedSelection = { id: string; seats: number[]; extra: number; drink: strin
 const zones: { id: Zone; name: string; detail: string }[] = [
   { id: "main", name: "Main floor", detail: "Standard tables" },
   { id: "gallery", name: "Gallery", detail: "Gallery tables" },
-  { id: "vip", name: "VIP � First floor", detail: "VIP tables" },
+  { id: "vip", name: "VIP · First floor", detail: "VIP tables" },
 ];
 const priceByCapacity: Record<number, number> = { 2: 10000, 4: 15000, 6: 18000, 8: 20000, 10: 25000 };
 function makeTables(zone: Zone, capacity: number, count: number, prefix: string, label: string): Table[] {
@@ -40,10 +40,10 @@ const guides: { id: Guide; name: string; role: string; message: string }[] = [
 ];
 const drinksByCapacity: Record<number, string[]> = {
   2: ["Jameson bottle", "Absolut bottle", "Baileys bottle"],
-  4: ["Jameson bottle", "Absolut bottle", "Baileys bottle", "J�germeister bottle + 5 Red Bull"],
-  6: ["Jameson x 2 bottles", "Absolut x 2 bottles", "Baileys x 2 bottles", "J�germeister x 1 bottle + 5 Red Bull"],
-  8: ["Jameson x 2 bottles", "Absolut x 2 bottles", "Baileys x 2 bottles", "J�germeister x 1 bottle + bucket of beer"],
-  10: ["Jameson x 2 bottles", "Absolut x 2 bottles", "Baileys x 2 bottles", "J�germeister x 1 bottle + bucket of beer"],
+  4: ["Jameson bottle", "Absolut bottle", "Baileys bottle", "Jägermeister bottle + 5 Red Bull"],
+  6: ["Jameson x 2 bottles", "Absolut x 2 bottles", "Baileys x 2 bottles", "Jägermeister x 1 bottle + 5 Red Bull"],
+  8: ["Jameson x 2 bottles", "Absolut x 2 bottles", "Baileys x 2 bottles", "Jägermeister x 1 bottle + bucket of beer"],
+  10: ["Jameson x 2 bottles", "Absolut x 2 bottles", "Baileys x 2 bottles", "Jägermeister x 1 bottle + bucket of beer"],
 };
 const foodChoices: { id: FoodChoice; label: string; type: "Non-veg" | "Vegetarian" }[] = [
   { id: "chilli-chicken", label: "China Town chilli chicken", type: "Non-veg" },
@@ -209,7 +209,7 @@ export default function SwitchArenaTables() {
         </div>
         <div className={styles.host}>
           <div key={guide} className={styles.portrait} style={{ backgroundPosition: guide === "chef" ? "0% 25%" : guide === "waiter" ? "50% 25%" : "100% 25%" }} />
-          <div><strong>{host.name} <small>� {host.role}</small></strong><p aria-live="polite">{host.message}</p>
+          <div><strong>{host.name} <small>· {host.role}</small></strong><p aria-live="polite">{host.message}</p>
             <div className={styles.guideTabs} aria-label="Choose a guide">{guides.map((g) => <button type="button" key={g.id} aria-pressed={guide === g.id} onClick={() => setGuide(g.id)}>{g.role}</button>)}</div>
           </div>
         </div>
@@ -239,7 +239,7 @@ export default function SwitchArenaTables() {
           {z.id === "vip" ? <Crown size={18} /> : <Armchair size={18} />}<span>{z.name}<small>{z.detail}</small></span>
         </button>)}</div>
         <div className={styles.mapPanel}>
-          <div className={styles.mapHeader}><div><strong>{zones.find((z) => z.id === zone)?.name}</strong><small>{visible.length} tables shown � all availability subject to confirmation</small></div>
+          <div className={styles.mapHeader}><div><strong>{zones.find((z) => z.id === zone)?.name}</strong><small>{visible.length} tables shown · all availability subject to confirmation</small></div>
             {mode === "map" && <div className={styles.zoom}>
               <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(Math.max(1, zoom - .25))}><ZoomOut size={16} /></button>
               <span>{Math.round(zoom * 100)}%</span>
@@ -251,7 +251,7 @@ export default function SwitchArenaTables() {
               <div className={styles.floorImage} style={{ width: `max(${zoom * 630}px, ${zoom * 100}%)` }}>
                 <Image src="/switch-arena/switch-floor-demo.png" alt="Illustrative Switch Arena seating plan" fill sizes="(max-width: 900px) 630px, 1000px" className={styles.floorBackdrop} />
                 <div className={styles.floorScrim} />
-                <span className={styles.mapBadge}>{zone === "main" ? "Main floor" : zone === "gallery" ? "Gallery" : "VIP � First floor"} � tap a table</span>
+                <span className={styles.mapBadge}>{zone === "main" ? "Main floor" : zone === "gallery" ? "Gallery" : "VIP · First floor"} · tap a table</span>
                 {visible.map((t, i) => <button type="button" key={t.id} className={`${styles.pin} ${selectedId === t.id ? styles.activePin : ""}`}
                   style={position(i, zone)} aria-pressed={selectedId === t.id} aria-label={`${t.id}, ${t.label}, ${money(t.price)}`} onClick={() => choose(t)}>
                   <TableDrawing table={t} selected={selectedId === t.id} /><span>{t.id}</span><small>{money(t.price)}</small>
@@ -295,7 +295,7 @@ export default function SwitchArenaTables() {
         <p className={styles.hint}>All package selections and table availability are subject to organiser confirmation.</p>
       </aside>
     </div>
-    {selected && <div className={styles.mobileBar}><button type="button" onClick={() => document.getElementById("switch-selection")?.scrollIntoView({ behavior: "smooth" })}>{selected.id} � {money(selected.price)}</button>
+    {selected && <div className={styles.mobileBar}><button type="button" onClick={() => document.getElementById("switch-selection")?.scrollIntoView({ behavior: "smooth" })}>{selected.id} · {money(selected.price)}</button>
       <button type="button" className={styles.primary} onClick={() => { setReview(true); setBookingRef(null); setBookingError(""); }}>Review reservation</button></div>}
     {review && selected && <div className={styles.overlay} onClick={() => setReview(false)}>
       <section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="review-title" onClick={(e) => e.stopPropagation()}>
