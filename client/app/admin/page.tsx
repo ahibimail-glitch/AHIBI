@@ -40,6 +40,7 @@
   import Dashboard from "./components/Dashboard";
   import UsersComponent from "./components/Users";
   import Bookings from "./components/Bookings";
+import SwitchArenaBookings from "./components/SwitchArenaBookings";
   import EuphoriaManagement from "./components/EuphoriaManagement";
   import HeliTaxiiManagement from "./components/HeliTaxiiManagement";
   import VipBoxManagement from "./components/VipBoxManagement";
@@ -142,7 +143,7 @@
 
     useEffect(() => {
       const requestedView = new URLSearchParams(window.location.search).get("view");
-      if (requestedView === "failed-payments" || requestedView === "nusc-ticket-capacity" || requestedView === "featured-events" || requestedView === "approved-events") {
+      if (requestedView === "failed-payments" || requestedView === "nusc-ticket-capacity" || requestedView === "featured-events" || requestedView === "approved-events" || requestedView === "switch-table-booking") {
         setActiveView(requestedView);
       }
     }, []);
@@ -271,6 +272,8 @@
           return <UsersComponent searchQuery={searchQuery} setSearchQuery={setSearchQuery} users={filteredUsers} />;
         case "bookings":
           return <Bookings />;
+        case "switch-table-booking":
+          return <SwitchArenaBookings />;
         case "euphoria":
           return <EuphoriaManagement />;
         case "heli-taxi":
@@ -443,6 +446,7 @@
             <SidebarButton icon={LayoutDashboard} label="Dashboard" active={activeView === "dashboard"} onClick={() => { setActiveView("dashboard"); setSidebarOpen(false); }} />
             <SidebarButton icon={Bell} label="Notifications" active={activeView === "notifications"} onClick={() => { setActiveView("notifications"); setSidebarOpen(false); }} />
             <SidebarButton icon={ListOrdered} label="Bookings" active={activeView === "bookings"} onClick={() => { setActiveView("bookings"); setSidebarOpen(false); }} />
+            <SidebarButton icon={Ticket} label="SWITCH TABLE BOOKING" active={activeView === "switch-table-booking"} onClick={() => { setActiveView("switch-table-booking"); setSidebarOpen(false); }} />
           <SidebarButton icon={Ticket} label="Euphoria Festival" active={activeView === "euphoria"} onClick={() => { setActiveView("euphoria"); setSidebarOpen(false); }} />
           <SidebarButton icon={Ticket} label="Heli Taxi 2026" active={activeView === "heli-taxi"} onClick={() => { setActiveView("heli-taxi"); setSidebarOpen(false); }} />
           <SidebarButton icon={Ticket} label="VIP Boxes (NUSC v Dempo)" active={activeView === "vip-box"} onClick={() => { setActiveView("vip-box"); setSidebarOpen(false); }} />
