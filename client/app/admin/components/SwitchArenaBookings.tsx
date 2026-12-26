@@ -17,6 +17,9 @@ type SwitchBooking = {
   drink: string;
   food: string;
   status: "pending_confirmation" | "confirmed" | "cancelled";
+  paymentStatus?: string;
+  checkInStatus?: "checked_in" | "not_checked_in";
+  checkedInAt?: string | null;
   createdAt: string;
 };
 
