@@ -119,14 +119,14 @@ exports.createBooking = async (req, res) => {
         data: { holdExpiresAt },
       });
     }
-    const amount = prices[table.capacity] + extraGuests * 1500;
+    const amount = prices[table.capacity] + extraGuests * 2000;
     const bookingRef = 'SW-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
     const receipt = bookingRef.slice(0, 40);
     const order = await razorpay.orders.create({ amount: amount * 100, currency: 'INR', receipt, notes: { product: 'switch-arena-table', userId: String(req.user._id), bookingRef, tableId } });
     const event = await ensureScannerEvent(req.user._id);
     const booking = await SwitchArenaBooking.create({
       bookingRef, user: req.user._id, customerName, phone, tableId, capacity: table.capacity, zone: table.zone,
-      packagePrice: prices[table.capacity], extraGuests, extraGuestRate: 1500, estimatedTotal: amount,
+      packagePrice: prices[table.capacity], extraGuests, extraGuestRate: 2000, estimatedTotal: amount,
       drink: body.drink, food, preferredSeats: seats, status: 'pending_confirmation',
       paymentStatus: 'pending', razorpayOrderId: order.id, scannerEvent: event._id,
     });
