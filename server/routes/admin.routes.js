@@ -17,6 +17,7 @@ const scannerStaffController = require('../controllers/scannerStaffController');
 const wristbandController = require('../controllers/wristbandController');
 const nuscHomeMatchController = require('../controllers/nuscHomeMatchController');
 const adminAuthController = require('../controllers/adminAuthController');
+const switchArenaController = require('../controllers/switchArenaController');
 
 // All admin endpoints, including account and on-spot booking operations, require a full admin.
 router.use(protect);
@@ -178,6 +179,7 @@ router.put('/users/:id/status', [
 //Booking management routes
 
 router.get('/bookings', adminBookingsController.listBookings);
+router.get('/switch-arena/bookings', switchArenaController.organiserBookings);
 router.get('/bookings/options', adminBookingsController.getBookingOptions);
 router.get('/bookings/stats', adminBookingsController.getBookingStats);
 router.get('/bookings/export', adminBookingsController.exportBookings);
