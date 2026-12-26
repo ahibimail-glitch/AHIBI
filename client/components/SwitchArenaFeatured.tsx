@@ -30,7 +30,7 @@ export default function SwitchArenaFeatured() {
               Switch Arena<br className="hidden sm:block" /> New Year’s Eve
             </h2>
             <p className="mt-3 max-w-xl text-sm leading-6 text-[#5b4c47] sm:text-base">
-              Welcome the New Year with The Afterparty Band and a night of live music at Old Hill Star Cinema, Dimapur.
+              Welcome the New Year with The Afterparty Band and a night of live music at Switch Arena, Dimapur.
             </p>
             <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-[#4b3933] sm:text-sm">
               <span className="rounded-full border border-[#ead8c4] bg-white/80 px-3 py-2">Show starts at 7 PM</span>
