@@ -197,7 +197,7 @@ export default function SwitchArenaTables() {
       <div className={styles.preview}><i /> Tables by reservation</div>
     </header>
     <section className={styles.hero}>
-      <div className={styles.heroWatermark} aria-hidden="true"><Image src="/switch-arena/switch-logo.webp" alt="" width={420} height={630} unoptimized priority /></div>
+      <div className={styles.heroWatermark} aria-hidden="true"><Image src="/switch-arena/switch-logo.svg" alt="" width={420} height={630} unoptimized priority /></div>
       <div className={styles.confetti} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
       <div className={styles.heroInner}>
         <div><p className={styles.eyebrow}>SWITCH ARENA · NEW YEAR’S EVE</p>
