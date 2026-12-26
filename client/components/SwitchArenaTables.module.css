@@ -147,3 +147,31 @@
   .page * { transition: none !important; scroll-behavior: auto !important; }
 }
 
+
+/* Brand header and compact event creative */
+.ahibiBrand { display: flex; align-items: center; }
+.ahibiBrand img { width: 124px; height: 42px; object-fit: contain; }
+.brandDivider { width: 1px; height: 30px; background: var(--line); margin: 0 4px; }
+.switchBrand { display: grid; place-items: center; width: 76px; height: 42px; overflow: hidden; }
+.switchBrand img { width: 74px; height: 42px; object-fit: contain; }
+.eventFacts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 15px; }
+.eventFacts span { display: inline-flex; gap: 5px; align-items: center; padding: 7px 10px; border: 1px solid #ffffff; border-radius: 30px; background: #ffffffb8; color: var(--muted); font-size: 11px; }
+.eventFacts b { color: var(--deep); }
+.eventCard { position: relative; z-index: 1; display: grid; grid-template-columns: 146px 1fr; align-items: center; gap: 18px; width: min(calc(100% - 32px), 900px); margin: 0 auto 20px; padding: 11px 18px 11px 11px; border: 1px solid #ffffffd6; border-radius: 18px; background: #ffffffcf; box-shadow: 0 12px 32px #53317e15; backdrop-filter: blur(12px); animation: appear .45s ease-out both; }
+.eventPoster { position: relative; height: 194px; overflow: hidden; border-radius: 12px; background: linear-gradient(135deg,#fafafa,#ece6df); box-shadow: 0 6px 18px #29233720; }
+.eventPoster img { object-fit: cover; object-position: center 25%; }
+.eventCopy h2 { margin: 0; font-size: clamp(24px,3.2vw,36px); }.eventCopy > p:not(.eyebrow) { margin: 4px 0 12px; color: var(--muted); font-weight: 700; }
+.eventVenue { display: grid; gap: 3px; color: var(--ink); font-size: 13px; }.eventVenue span { color: var(--muted); font-size: 12px; }
+.eventCopy > a { display: inline-flex; align-items: center; gap: 4px; margin-top: 15px; color: var(--deep); font-size: 13px; font-weight: 800; text-decoration: none; }.eventCopy > a:hover { gap: 8px; }
+@media(max-width: 560px) {
+ .header { padding: 10px 14px; }.brand { gap: 5px; height: 42px; }.ahiBiBrand img { width: 104px; height: 36px; }
+ .ahibiBrand img { width: 105px; height: 36px; }.brandDivider { height: 25px; margin: 0 2px; }.switchBrand { width: 59px; height: 36px; }.switchBrand img { width: 58px; height: 36px; }
+ .preview { padding: 6px 8px; font-size: 9px; }
+ .eventFacts { gap: 5px; }.eventFacts span { font-size: 10px; padding: 6px 8px; }
+ .eventCard { grid-template-columns: 104px minmax(0,1fr); gap: 12px; width: calc(100% - 24px); margin-bottom: 14px; padding: 8px 10px 8px 8px; border-radius: 14px; }
+ .eventPoster { height: 142px; }.eventCopy h2 { font-size: 21px; }.eventCopy > p:not(.eyebrow) { font-size: 12px; margin-bottom: 8px; }
+ .eventCopy .eyebrow { font-size: 9px; letter-spacing: .09em; }.eventVenue { font-size: 11px; }.eventVenue span { font-size: 10px; }.eventCopy > a { margin-top: 9px; font-size: 11px; }
+}
+
+.packageSummary { display: grid; gap: 4px; margin: 13px 0 14px; padding: 11px 12px; border: 1px solid #e5d7f2; border-radius: 11px; background: linear-gradient(115deg,#faf5ff,#fffaf0); font-size: 12px; line-height: 1.4; }
+.packageSummary strong { color: var(--deep); font-size: 13px; }.packageSummary span { color: var(--muted); }
