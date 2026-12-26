@@ -16,7 +16,14 @@ const SwitchArenaBookingSchema = new mongoose.Schema({
   food: { type: String, required: true, enum: ['chilli-chicken', 'pork-bhujia', 'salt-corn', 'dragon-paneer'] },
   preferredSeats: { type: [Number], default: [] },
   status: { type: String, enum: ['pending_confirmation', 'confirmed', 'cancelled'], default: 'pending_confirmation', index: true },
+  paymentStatus: { type: String, enum: ['pending', 'completed', 'failed', 'refunded'], default: 'pending', index: true },
+  razorpayOrderId: { type: String, index: true, sparse: true },
+  paymentId: { type: String },
+  paidAt: { type: Date },
+  scannerEvent: { type: mongoose.Schema.Types.ObjectId, ref: 'Event' },
+  scannerBooking: { type: mongoose.Schema.Types.ObjectId, ref: 'Booking', index: true },
 }, { timestamps: true });
 
-SwitchArenaBookingSchema.index({ status: 1, createdAt: -1 });
+SwitchArenaBookingSchema.index({ status: 1, paymentStatus: 1, createdAt: -1 });
+SwitchArenaBookingSchema.index({ tableId: 1, status: 1, createdAt: -1 });
 module.exports = mongoose.model('SwitchArenaBooking', SwitchArenaBookingSchema);
