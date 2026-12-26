@@ -69,16 +69,16 @@ export default function SwitchArenaBookings() {
     ].some((value) => String(value || "").toLowerCase().includes(needle)));
   }, [bookings, query]);
 
-  const confirmed = bookings.filter((booking) => booking.status === "confirmed").length;
+  const confirmed = bookings.filter((booking) => booking.status === "confirmed" && booking.paymentStatus === "completed").length;\n  const checkedIn = bookings.filter((booking) => booking.paymentStatus === "completed" && booking.checkInStatus === "checked_in").length;\n  const notCheckedIn = Math.max(0, confirmed - checkedIn);
   const pending = bookings.filter((booking) => booking.status === "pending_confirmation").length;
 
   function exportCsv() {
-    const columns = ["Booking ref", "Customer", "Phone", "Table", "Seats", "Area", "Package", "Extra guests", "Estimated total", "Drink package", "Food choice", "Status", "Booked at"];
+    const columns = ["Booking ref", "Customer", "Phone", "Table", "Seats", "Area", "Package", "Extra guests", "Total", "Drink package", "Food choice", "Payment", "Check-in", "Checked in at", "Booked at"];
     const rows = filtered.map((booking) => [
       booking.bookingRef, booking.customerName, booking.phone, booking.tableId, booking.capacity,
       zoneLabel(booking.zone), booking.packagePrice, booking.extraGuests,
       booking.estimatedTotal || booking.packagePrice, booking.drink, foodLabel[booking.food] || booking.food,
-      booking.status, new Date(booking.createdAt).toLocaleString("en-IN"),
+      booking.paymentStatus === "completed" ? "Paid" : "Payment pending", booking.checkInStatus === "checked_in" ? "Checked in" : "Not checked in", booking.checkedInAt ? new Date(booking.checkedInAt).toLocaleString("en-IN") : "", new Date(booking.createdAt).toLocaleString("en-IN"),
     ]);
     const csv = [columns, ...rows].map((row) => row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -94,7 +94,7 @@ export default function SwitchArenaBookings() {
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet-700">Switch Arena · New Year’s Eve</p>
         <h2 className="mt-1 text-2xl font-bold text-slate-900">Table bookings</h2>
-        <p className="mt-1 text-sm text-slate-600">Reservation requests, guest contacts and selected packages.</p>
+        <p className="mt-1 text-sm text-slate-600">Paid table tickets, guest contacts and live check-in status.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
@@ -135,7 +135,7 @@ export default function SwitchArenaBookings() {
                 <td className="px-4 py-4"><strong className="text-slate-900">{booking.tableId} · {booking.capacity} seats</strong><span className="mt-1 block text-xs text-slate-500">{zoneLabel(booking.zone)}</span>{booking.extraGuests > 0 && <span className="mt-1 block text-xs text-slate-500">+{booking.extraGuests} extras @ {money(booking.extraGuestRate)}</span>}</td>
                 <td className="max-w-xs px-4 py-4"><strong className="block text-slate-900">{booking.drink}</strong><span className="mt-1 block text-slate-600">{foodLabel[booking.food] || booking.food}</span><span className="mt-1 block text-xs text-slate-500">Package {money(booking.packagePrice)}</span></td>
                 <td className="px-4 py-4 font-bold text-slate-900">{money(booking.estimatedTotal || booking.packagePrice)}</td>
-                <td className="px-4 py-4"><span className={booking.status === "confirmed" ? "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700" : booking.status === "cancelled" ? "rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600" : "rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800"}>{booking.status === "pending_confirmation" ? "Awaiting confirmation" : booking.status}</span></td>
+                <td className="px-4 py-4"><span className={booking.paymentStatus === "completed" ? "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700" : "rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800"}>{booking.paymentStatus === "completed" ? "Paid" : "Payment pending"}</span><span className={"mt-2 block rounded-full px-2.5 py-1 text-xs font-semibold " + (booking.checkInStatus === "checked_in" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600")}>{booking.checkInStatus === "checked_in" ? "Checked in" : "Not checked in"}</span>{booking.checkedInAt && <span className="mt-1 block text-xs text-slate-500">{new Date(booking.checkedInAt).toLocaleString("en-IN")}</span>}</td>
               </tr>)}
             </tbody>
           </table>
