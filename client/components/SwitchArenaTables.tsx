@@ -12,7 +12,8 @@ type Zone = "main" | "gallery" | "vip";
 type Table = { id: string; capacity: number; zone: Zone; label: string; price: number };
 type Guide = "manager" | "waiter" | "chef";
 type FoodChoice = "chilli-chicken" | "pork-bhujia" | "salt-corn" | "dragon-paneer";
-type PaidTicket = { bookingRef: string; qrCode: string; ticketType: string; eventId: string };\ntype PaymentProof = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
+type PaidTicket = { bookingRef: string; qrCode: string; ticketType: string; eventId: string };
+type PaymentProof = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 declare global {
   interface Window {
     Razorpay?: new (options: Record<string, unknown>) => { open: () => void; on: (event: string, callback: (payload: any) => void) => void };
@@ -123,7 +124,8 @@ export default function SwitchArenaTables() {
   const [zoom, setZoom] = useState(1);
   const [ready, setReady] = useState(false);
   const [review, setReview] = useState(false);
-  const [bookingRef, setBookingRef] = useState<string | null>(null);\n  const [paidTicket, setPaidTicket] = useState<PaidTicket | null>(null);\n  const [paymentProof, setPaymentProof] = useState<PaymentProof | null>(null);
+  const [bookingRef, setBookingRef] = useState<string | null>(null);\n  const [paidTicket, setPaidTicket] = useState<PaidTicket | null>(null);
+  const [paymentProof, setPaymentProof] = useState<PaymentProof | null>(null);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState("");
   const [customerName, setCustomerName] = useState("");
