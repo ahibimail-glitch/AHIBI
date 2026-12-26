@@ -252,6 +252,7 @@ export default function SwitchArenaTables() {
         {selected ? <>
           <div className={styles.selectedCard}><TableDrawing table={selected} selected /><div><small>{zones.find((z) => z.id === selected.zone)?.name}</small><strong>{selected.id}</strong><span>{selected.label}</span></div>
             <button type="button" aria-label="Remove table" onClick={remove}><X size={16} /></button></div>
+          <div className={styles.packageSummary}><strong>{money(selected.price)} table package includes</strong><span>One drink option and one food choice</span><span>Fruit salad &amp; peanut fry on the house</span></div>
           <div className={styles.seats}><strong>Preferred seats</strong><small>Tap to adjust. The table is booked as a unit.</small>
             <div>{allSeats(selected.capacity).map((n) => <button type="button" key={n} aria-label={`Seat ${n}`} aria-pressed={seats.includes(n)}
               disabled={seats.length === 1 && seats.includes(n)} onClick={() => setSeats((s) => s.includes(n) ? s.filter((v) => v !== n) : [...s, n].sort((a, b) => a - b))}>{n}</button>)}</div>
@@ -262,7 +263,6 @@ export default function SwitchArenaTables() {
           <fieldset className={styles.packageChoice}><legend>Choose one food item</legend><small>Included in your table package</small>
             <div className={styles.foodOptions}>{foodChoices.map((option) => <label key={option.id} className={food === option.id ? styles.choiceActive : ""}><input type="radio" name="switch-food" value={option.id} checked={food === option.id} onChange={() => setFood(option.id)} /><span>{option.label}<small>{option.type}</small></span></label>)}</div>
           </fieldset>
-          <div className={styles.included}><Check size={16} /><span><strong>Also included · on the house</strong>Fruit salad &amp; peanut fry</span></div>
           <div className={styles.extra}><div><strong>Extra guests</strong><small>{money(1500)} each, subject to availability</small></div>
             <div className={styles.stepper}><button type="button" disabled={extra === 0} onClick={() => setExtra(extra - 1)} aria-label="Remove extra guest"><Minus size={15} /></button>
               <span aria-live="polite">{extra}</span><button type="button" disabled={extra >= 10} onClick={() => setExtra(extra + 1)} aria-label="Add extra guest"><Plus size={15} /></button></div></div>
