@@ -230,7 +230,12 @@ export default function SwitchArenaTables() {
       const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
       const response = await fetch(`${api}/api/switch-arena/bookings`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ tableId: selected.id, customerName: customerName.trim(), phone: phone.trim(), drink, food, preferredSeats: seats, extraGuests: selected.capacity === 2 ? 0 : extra }) });
       const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.message || "Could not start table payment.");
+      if (!response.ok || !result.success) {
+        if (response.status === 409 && result.data?.holdExpiresAt) {
+          setBookingHoldExpiresAt(new Date(result.data.holdExpiresAt).getTime());
+        }
+        throw new Error(result.message || "Could not start table payment.");
+      }
       setBookingRef(result.data.bookingRef);
       setBookingHoldExpiresAt(result.data.holdExpiresAt ? new Date(result.data.holdExpiresAt).getTime() : Date.now() + 5 * 60 * 1000);
       if (!(await loadRazorpay())) throw new Error("Payment checkout could not load. Please try again.");
@@ -388,8 +393,8 @@ export default function SwitchArenaTables() {
           : loading ? <p className={styles.hint}>Checking sign-in.</p>
           : !isAuthenticated ? <><p className={styles.hint}>Sign in to continue. Your table and package choices will be saved and restored here.</p><button type="button" className={styles.primary} onClick={login}><LogIn size={17} /> Sign in to continue</button></>
           : <><div className={styles.contactFields}><label>Booking under the name of<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} maxLength={100} autoComplete="name" /></label><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={18} autoComplete="tel" /></label></div>
-            {bookingError && <p className={styles.bookingError} role="alert">{bookingError}</p>}{!bookingRef && <><p className={styles.hint}>Razorpay will collect the table package payment. A QR ticket is generated after the payment is captured.</p>
-            <button type="button" className={styles.primary} disabled={bookingLoading} onClick={submitBooking}>{bookingLoading ? "Starting secure checkout…" : "Pay and get ticket"} <ChevronRight size={17} /></button></>}</>}
+            {bookingError && <p className={styles.bookingError} role="alert">{bookingError}{holdSecondsLeft !== null && (holdSecondsLeft > 0 ? ` You can retry in ${Math.floor(holdSecondsLeft / 60)}:${String(holdSecondsLeft % 60).padStart(2, "0")}.` : " You can check availability again now.")}</p>}{!bookingRef && <><p className={styles.hint}>Razorpay will collect the table package payment. A QR ticket is generated after the payment is captured.</p>
+            <button type="button" className={styles.primary} disabled={bookingLoading || (holdSecondsLeft !== null && holdSecondsLeft > 0)} onClick={submitBooking}>{bookingLoading ? "Starting secure checkout…" : holdSecondsLeft !== null && holdSecondsLeft > 0 ? `Table held · retry in ${Math.floor(holdSecondsLeft / 60)}:${String(holdSecondsLeft % 60).padStart(2, "0")}` : "Pay and get ticket"} <ChevronRight size={17} /></button></>}</>}
       </section>
     </div>}
     {galleryImage !== null && <div className={styles.lightbox} role="dialog" aria-modal="true" aria-label="Switch Arena venue gallery" onClick={() => setGalleryImage(null)}>
