@@ -48,6 +48,7 @@ exports.createBooking = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Choose one food option.' });
     }
     const seats = Array.isArray(body.preferredSeats) ? [...new Set(body.preferredSeats.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= table.capacity))].sort((a, b) => a - b) : [];
+    const extraGuests = table.capacity === 2 ? 0 : Math.max(0, Math.min(10, Number.parseInt(body.extraGuests, 10) || 0));
     const booking = await SwitchArenaBooking.create({
       bookingRef: 'SW-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
       user: req.user._id,
@@ -57,6 +58,9 @@ exports.createBooking = async (req, res) => {
       capacity: table.capacity,
       zone: table.zone,
       packagePrice: prices[table.capacity],
+      extraGuests,
+      extraGuestRate: 1500,
+      estimatedTotal: prices[table.capacity] + extraGuests * 1500,
       drink: body.drink,
       food,
       preferredSeats: seats,
@@ -87,7 +91,7 @@ exports.organiserLogin = async (req, res) => {
 exports.organiserBookings = async (_req, res) => {
   try {
     const bookings = await SwitchArenaBooking.find({})
-      .select('bookingRef customerName phone tableId capacity zone packagePrice drink food preferredSeats status createdAt')
+      .select('bookingRef customerName phone tableId capacity zone packagePrice extraGuests extraGuestRate estimatedTotal drink food preferredSeats status createdAt')
       .sort({ createdAt: -1 })
       .lean();
     return res.json({ success: true, data: { bookings } });
