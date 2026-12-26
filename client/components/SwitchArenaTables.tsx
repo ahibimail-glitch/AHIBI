@@ -377,7 +377,7 @@ export default function SwitchArenaTables() {
           : !isAuthenticated ? <><p className={styles.hint}>Sign in to continue. Your table and package choices will be saved and restored here.</p><button type="button" className={styles.primary} onClick={login}><LogIn size={17} /> Sign in to continue</button></>
           : <><div className={styles.contactFields}><label>Booking under the name of<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} maxLength={100} autoComplete="name" /></label><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={18} autoComplete="tel" /></label></div>
             {bookingError && <p className={styles.bookingError} role="alert">{bookingError}</p>}{!bookingRef && <><p className={styles.hint}>Razorpay will collect the table package payment. A QR ticket is generated after the payment is captured.</p>
-            <button type="button" className={styles.primary} disabled={bookingLoading} onClick={submitBooking}>{bookingLoading ? "Starting secure checkout…" : "Pay and get ticket"} <ChevronRight size={17} /></button></>}
+            <button type="button" className={styles.primary} disabled={bookingLoading} onClick={submitBooking}>{bookingLoading ? "Starting secure checkout…" : "Pay and get ticket"} <ChevronRight size={17} /></button></>}</>}
       </section>
     </div>}
     {galleryImage !== null && <div className={styles.lightbox} role="dialog" aria-modal="true" aria-label="Switch Arena venue gallery" onClick={() => setGalleryImage(null)}>
