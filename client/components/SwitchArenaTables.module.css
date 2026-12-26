@@ -52,7 +52,12 @@
 .mode, .zoom, .stepper { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 11px; background: white; padding: 3px; gap: 3px; }
 .mode button, .zoom button, .stepper button { border: 0; background: transparent; color: var(--muted); border-radius: 8px; padding: 8px; font-size: 12px; white-space: nowrap; }
 .mode button[aria-pressed="true"] { background: #eee3fc; color: var(--deep); font-weight: 700; }
-.zones { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; margin: 20px 0 14px; }
+.tableTypes { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin: 20px 0 14px; }
+.tableTypes button { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; background: white; color: var(--ink); text-align: left; transition: transform .18s, border-color .18s, background .18s; }
+.tableTypes button:hover { transform: translateY(-2px); border-color: #bd9add; }
+.tableTypes button[aria-pressed="true"] { border-color: #aa83d5; background: #f0e6ff; box-shadow: 0 3px 12px #7046a217; }
+.tableTypes strong { font-size: 12px; line-height: 1.25; }
+.tableTypes small { color: var(--muted); font-size: 10px; line-height: 1.35; }
 .zones button { display: flex; align-items: center; gap: 9px; text-align: left; padding: 12px 10px; border: 1px solid var(--line); border-radius: 13px; background: white; color: var(--ink); font-size: 13px; font-weight: 700; transition: transform .18s, border-color .18s, background .18s; }
 .zones button:hover { transform: translateY(-2px); }.zones svg { flex: none; color: var(--purple); }
 .zones button[aria-pressed="true"] { border-color: #aa83d5; background: #f0e6ff; box-shadow: 0 3px 12px #7046a217; }
