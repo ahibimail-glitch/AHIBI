@@ -4,37 +4,63 @@ import { useEffect, useId, useState } from "react";
 import type { CSSProperties } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Armchair, Check, Crown, Info, LogIn, Minus, Plus, Sparkles, Users, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Armchair, Check, ChevronLeft, ChevronRight, Crown, Info, LogIn, Minus, Plus, Sparkles, Users, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import styles from "./SwitchArenaTables.module.css";
 
 type Zone = "main" | "gallery" | "vip";
-type Table = { id: string; capacity: number; zone: Zone; label: string };
+type Table = { id: string; capacity: number; zone: Zone; label: string; price: number };
 type Guide = "manager" | "waiter" | "chef";
+type FoodChoice = "chilli-chicken" | "pork-bhujia" | "salt-corn" | "dragon-paneer";
+type SavedSelection = { id: string; seats: number[]; extra: number; drink: string; food: FoodChoice };
+
 const zones: { id: Zone; name: string; detail: string }[] = [
   { id: "main", name: "Main floor", detail: "Standard tables" },
-  { id: "gallery", name: "Gallery", detail: "Premium tables" },
-  { id: "vip", name: "VIP · First floor", detail: "VIP tables" },
+  { id: "gallery", name: "Gallery", detail: "Gallery tables" },
+  { id: "vip", name: "VIP � First floor", detail: "VIP tables" },
 ];
+const priceByCapacity: Record<number, number> = { 2: 10000, 4: 15000, 6: 18000, 8: 20000, 10: 25000 };
 function makeTables(zone: Zone, capacity: number, count: number, prefix: string, label: string): Table[] {
-  return Array.from({ length: count }, (_, i) => ({ id: prefix + String(i + 1).padStart(2, "0"), capacity, zone, label }));
+  return Array.from({ length: count }, (_, i) => ({ id: prefix + String(i + 1).padStart(2, "0"), capacity, zone, label, price: priceByCapacity[capacity] }));
 }
 const tables: Table[] = [
-  ...makeTables("main", 4, 17, "M4-", "Table for 4"),
-  ...makeTables("main", 8, 5, "M8-", "Table for 8"),
   ...makeTables("main", 2, 6, "M2-", "Table for 2"),
-  ...makeTables("gallery", 4, 2, "G4-", "Premium table for 4"),
-  ...makeTables("gallery", 6, 1, "G6-", "Premium table for 6"),
+  ...makeTables("main", 4, 17, "M4-", "Table for 4"),
+  ...makeTables("main", 6, 3, "M6-", "Table for 6"),
+  ...makeTables("main", 8, 6, "M8-", "Table for 8"),
+  ...makeTables("gallery", 4, 2, "G4-", "Gallery table for 4"),
+  ...makeTables("gallery", 6, 1, "G6-", "Gallery table for 6"),
+  ...makeTables("vip", 8, 2, "V8-", "VIP table for 8"),
   ...makeTables("vip", 10, 4, "V10-", "VIP table for 10"),
 ];
 const guides: { id: Guide; name: string; role: string; message: string }[] = [
   { id: "manager", name: "Alex", role: "Venue manager", message: "Welcome to Switch Arena! Let me help you find the right table for your group." },
-  { id: "waiter", name: "Maya", role: "Guest host", message: "Tap a table on the floor plan or use the list. You can adjust your preferred seats next." },
-  { id: "chef", name: "Dev", role: "Chef", message: "Extra guests are ₹1,500 each, subject to availability. Table inclusions will be confirmed soon." },
+  { id: "waiter", name: "Maya", role: "Guest host", message: "Tap a table on the floor plan or use the list, then choose the package for your table." },
+  { id: "chef", name: "Dev", role: "Chef", message: "Every reservation includes fruit salad and peanut fry. Choose one food item for your table." },
 ];
-const storageKey = "switch-arena-selection-v2";
-const money = (n: number) => "₹" + n.toLocaleString("en-IN");
+const drinksByCapacity: Record<number, string[]> = {
+  2: ["Jameson bottle", "Absolut bottle", "Baileys bottle"],
+  4: ["Jameson bottle", "Absolut bottle", "Baileys bottle", "J�germeister bottle + 5 Red Bull"],
+  6: ["Jameson x 2 bottles", "Absolut x 2 bottles", "Baileys x 2 bottles", "J�germeister x 1 bottle + 5 Red Bull"],
+  8: ["Jameson x 2 bottles", "Absolut x 2 bottles", "Baileys x 2 bottles", "J�germeister x 1 bottle + bucket of beer"],
+  10: ["Jameson x 2 bottles", "Absolut x 2 bottles", "Baileys x 2 bottles", "J�germeister x 1 bottle + bucket of beer"],
+};
+const foodChoices: { id: FoodChoice; label: string; type: "Non-veg" | "Vegetarian" }[] = [
+  { id: "chilli-chicken", label: "China Town chilli chicken", type: "Non-veg" },
+  { id: "pork-bhujia", label: "Pork bhujia", type: "Non-veg" },
+  { id: "salt-corn", label: "Salt corn & pepper", type: "Vegetarian" },
+  { id: "dragon-paneer", label: "Dragon paneer", type: "Vegetarian" },
+];
+const galleryImages = [
+  { key: "switch-venue-01.webp", alt: "Switch Arena lounge with tables and warm accent lighting" },
+  { key: "switch-venue-02.webp", alt: "Switch Arena seating and lounge area" },
+  { key: "switch-venue-03.webp", alt: "Switch Arena tables, chairs and interior lighting" },
+  { key: "switch-venue-04.webp", alt: "Switch Arena lounge seating" },
+];
+const storageKey = "switch-arena-selection-v3";
+const money = (n: number) => `\u20B9${n.toLocaleString("en-IN")}`;
 const allSeats = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+const defaultFood: FoodChoice = "chilli-chicken";
 
 function TableDrawing({ table, selected = false }: { table: Table; selected?: boolean }) {
   const id = useId().replace(/:/g, "");
@@ -43,8 +69,7 @@ function TableDrawing({ table, selected = false }: { table: Table; selected?: bo
     {allSeats(table.capacity).map((seat) => {
       const a = (seat - 1) / table.capacity * Math.PI * 2 - Math.PI / 2;
       const x = 50 + Math.cos(a) * 38, y = 50 + Math.sin(a) * 38;
-      return <rect key={seat} x={x - 7} y={y - 5} width="14" height="10" rx="4"
-        transform={`rotate(${a * 180 / Math.PI + 90} ${x} ${y})`} className={styles.chair} />;
+      return <rect key={seat} x={x - 7} y={y - 5} width="14" height="10" rx="4" transform={`rotate(${a * 180 / Math.PI + 90} ${x} ${y})`} className={styles.chair} />;
     })}
     <circle cx="50" cy="52" r="28" fill="#51361d" opacity=".35" />
     <circle cx="50" cy="49" r="27" fill={`url(#${id})`} stroke="#76532e" strokeWidth="2" />
@@ -53,9 +78,9 @@ function TableDrawing({ table, selected = false }: { table: Table; selected?: bo
 }
 
 function position(index: number, zone: Zone) {
-  if (zone === "main") return { left: `${18 + (index % 7) * 10.65}%`, top: `${33 + Math.floor(index / 7) * 15}%` };
-  const cols = zone === "gallery" ? 3 : 4;
-  return { left: `${50 + (index - (cols - 1) / 2) * 16}%`, top: "56%" };
+  if (zone === "main") return { left: `${17 + (index % 7) * 11}%`, top: `${29 + Math.floor(index / 7) * 17}%` };
+  const columns = 3;
+  return { left: `${31 + (index % columns) * 19}%`, top: index < columns ? "37%" : "69%" };
 }
 
 export default function SwitchArenaTables() {
@@ -65,28 +90,35 @@ export default function SwitchArenaTables() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [seats, setSeats] = useState<number[]>([]);
   const [extra, setExtra] = useState(0);
+  const [drink, setDrink] = useState("");
+  const [food, setFood] = useState<FoodChoice>(defaultFood);
   const [mode, setMode] = useState<"map" | "list">("map");
   const [guide, setGuide] = useState<Guide>("manager");
   const [zoom, setZoom] = useState(1);
   const [ready, setReady] = useState(false);
   const [review, setReview] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [galleryImage, setGalleryImage] = useState<number | null>(null);
+  const [assetSources, setAssetSources] = useState<Record<string, string>>({});
   const selected = tables.find((t) => t.id === selectedId);
   const visible = tables.filter((t) => t.zone === zone);
   const host = guides.find((g) => g.id === guide)!;
+  const drinkOptions = selected ? drinksByCapacity[selected.capacity] : [];
 
   useEffect(() => {
     try {
-      const raw = sessionStorage.getItem(storageKey);
+      const raw = sessionStorage.getItem(storageKey) || sessionStorage.getItem("switch-arena-selection-v2");
       if (raw) {
-        const saved = JSON.parse(raw);
+        const saved = JSON.parse(raw) as Partial<SavedSelection> & { id?: string };
         const table = tables.find((t) => t.id === saved.id);
         if (table) {
           setSelectedId(table.id);
           setZone(table.zone);
-          const valid = Array.isArray(saved.seats) ? allSeats(table.capacity).filter((n) => saved.seats.includes(n)) : [];
+          const valid = Array.isArray(saved.seats) ? allSeats(table.capacity).filter((n) => saved.seats?.includes(n)) : [];
           setSeats(valid.length ? valid : allSeats(table.capacity));
-          setExtra(Number.isInteger(saved.extra) ? Math.max(0, Math.min(10, saved.extra)) : 0);
+          setExtra(Number.isInteger(saved.extra) ? Math.max(0, Math.min(10, saved.extra!)) : 0);
+          setDrink(typeof saved.drink === "string" && drinksByCapacity[table.capacity].includes(saved.drink) ? saved.drink : drinksByCapacity[table.capacity][0]);
+          setFood(foodChoices.some((option) => option.id === saved.food) ? saved.food! : defaultFood);
           if (new URLSearchParams(window.location.search).get("resume") === "1") setReview(true);
         }
       }
@@ -94,61 +126,89 @@ export default function SwitchArenaTables() {
     setReady(true);
   }, []);
   useEffect(() => {
+    let active = true;
+    const keys = [...galleryImages.map((image) => image.key), "switch-logo.webp"];
+    Promise.all(keys.map(async (key) => {
+      const response = await fetch(`/switch-arena-assets/${key}.b64`);
+      if (!response.ok) throw new Error(`Could not load ${key}`);
+      const base64 = (await response.text()).trim();
+      return [key, `data:image/webp;base64,${base64}`] as const;
+    })).then((entries) => {
+      if (active) setAssetSources(Object.fromEntries(entries));
+    }).catch(() => { /* Keep the layout art and text brand available if photos fail to load. */ });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
     if (!ready) return;
     try {
-      if (selectedId) sessionStorage.setItem(storageKey, JSON.stringify({ id: selectedId, seats, extra }));
+      if (selectedId) sessionStorage.setItem(storageKey, JSON.stringify({ id: selectedId, seats, extra, drink, food } satisfies SavedSelection));
       else sessionStorage.removeItem(storageKey);
     } catch { /* Selection remains available in this page. */ }
-  }, [ready, selectedId, seats, extra]);
+  }, [ready, selectedId, seats, extra, drink, food]);
   useEffect(() => {
-    if (!review) return;
-    const close = (e: KeyboardEvent) => { if (e.key === "Escape") setReview(false); };
+    if (!review && galleryImage === null) return;
+    const close = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setReview(false); setGalleryImage(null); }
+      if (galleryImage !== null && e.key === "ArrowRight") setGalleryImage((i) => i === null ? 0 : (i + 1) % galleryImages.length);
+      if (galleryImage !== null && e.key === "ArrowLeft") setGalleryImage((i) => i === null ? 0 : (i + galleryImages.length - 1) % galleryImages.length);
+    };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
-  }, [review]);
+  }, [review, galleryImage]);
 
   function choose(table: Table) {
     if (table.id === selectedId) return;
-    setSelectedId(table.id); setSeats(allSeats(table.capacity)); setExtra(0); setConfirmed(false);
+    setSelectedId(table.id); setSeats(allSeats(table.capacity)); setExtra(0); setDrink(drinksByCapacity[table.capacity][0]); setFood(defaultFood); setConfirmed(false);
   }
   function login() {
-    try { sessionStorage.setItem(storageKey, JSON.stringify({ id: selectedId, seats, extra })); } catch { return; }
+    try { sessionStorage.setItem(storageKey, JSON.stringify({ id: selectedId, seats, extra, drink, food } satisfies SavedSelection)); } catch { return; }
     router.push("/auth?redirect=" + encodeURIComponent("/switch-arena-tables?resume=1"));
   }
   function remove() {
-    setSelectedId(null); setSeats([]); setExtra(0); setConfirmed(false);
+    setSelectedId(null); setSeats([]); setExtra(0); setDrink(""); setFood(defaultFood); setConfirmed(false);
   }
 
   return <main className={styles.page}>
     <header className={styles.header}>
-      <div className={styles.brand}><span><Sparkles size={19} /></span> SWITCH <b>ARENA</b></div>
-      <div className={styles.preview}><i /> Review preview</div>
+      <div className={styles.brand}>{assetSources["switch-logo.webp"] ? <Image src={assetSources["switch-logo.webp"]} alt="Switch Arena - feel the shift" width={145} height={90} unoptimized priority /> : <span className={styles.brandFallback}>SWITCH <b>ARENA</b></span>}</div>
+      <div className={styles.preview}><i /> Private review preview</div>
     </header>
     <section className={styles.hero}>
       <div className={styles.confetti} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
       <div className={styles.heroInner}>
-        <div><p className={styles.eyebrow}>SWITCH ARENA · TABLE EXPERIENCE</p>
-          <h1>Find your celebration spot.</h1>
-          <p>Pick a table on the floor plan, choose your seats and review in a few taps.</p>
+        <div><p className={styles.eyebrow}>SWITCH ARENA � TABLE EXPERIENCE</p>
+          <h1>Make it a night to remember.</h1>
+          <p>Choose your table, select the package and food, then review your reservation.</p>
+          <a href="#switch-tables" className={styles.heroCta}>Choose your table <ChevronRight size={17} /></a>
         </div>
         <div className={styles.host}>
           <div key={guide} className={styles.portrait} style={{ backgroundPosition: guide === "chef" ? "0% 25%" : guide === "waiter" ? "50% 25%" : "100% 25%" }} />
-          <div><strong>{host.name} <small>· {host.role}</small></strong><p aria-live="polite">{host.message}</p>
+          <div><strong>{host.name} <small>� {host.role}</small></strong><p aria-live="polite">{host.message}</p>
             <div className={styles.guideTabs} aria-label="Choose a guide">{guides.map((g) => <button type="button" key={g.id} aria-pressed={guide === g.id} onClick={() => setGuide(g.id)}>{g.role}</button>)}</div>
           </div>
         </div>
       </div>
+      <div className={styles.perks}><span>Included with every table</span><b>Fruit salad</b><i /> <b>Peanut fry</b><em>On the house</em></div>
     </section>
-    <div className={styles.workspace}>
+
+    <section className={styles.gallerySection} aria-labelledby="gallery-title">
+      <div className={styles.galleryHeading}><div><p className={styles.eyebrow}>INSIDE SWITCH ARENA</p><h2 id="gallery-title">Take a look around</h2></div><span>Venue photos</span></div>
+      <div className={styles.galleryTrack}>{galleryImages.map((photo, i) => <button type="button" className={styles.galleryTile} key={photo.key} onClick={() => setGalleryImage(i)} aria-label={`Open venue photo ${i + 1}`}>
+        <Image src={assetSources[photo.key] || "/switch-arena/switch-floor-demo.png"} alt={photo.alt} fill unoptimized sizes="(max-width: 600px) 75vw, (max-width: 1000px) 40vw, 25vw" />
+        <span>SWITCH ARENA</span>
+      </button>)}</div>
+    </section>
+
+    <div className={styles.workspace} id="switch-tables">
       <section className={styles.planner} aria-labelledby="floor-title">
-        <div className={styles.heading}><div><p className={styles.eyebrow}>STEP 01</p><h2 id="floor-title">Explore the floor</h2></div>
+        <div className={styles.heading}><div><p className={styles.eyebrow}>STEP 01</p><h2 id="floor-title">Choose your table</h2></div>
           <div className={styles.mode}>{(["map", "list"] as const).map((m) => <button type="button" key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m === "map" ? "Floor plan" : "Table list"}</button>)}</div>
         </div>
         <div className={styles.zones}>{zones.map((z) => <button type="button" key={z.id} aria-pressed={zone === z.id} onClick={() => { setZone(z.id); setZoom(1); }}>
           {z.id === "vip" ? <Crown size={18} /> : <Armchair size={18} />}<span>{z.name}<small>{z.detail}</small></span>
         </button>)}</div>
         <div className={styles.mapPanel}>
-          <div className={styles.mapHeader}><div><strong>{zones.find((z) => z.id === zone)?.name}</strong><small>{visible.length} tables in demo</small></div>
+          <div className={styles.mapHeader}><div><strong>{zones.find((z) => z.id === zone)?.name}</strong><small>{visible.length} tables shown � all availability subject to confirmation</small></div>
             {mode === "map" && <div className={styles.zoom}>
               <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(Math.max(1, zoom - .25))}><ZoomOut size={16} /></button>
               <span>{Math.round(zoom * 100)}%</span>
@@ -158,24 +218,28 @@ export default function SwitchArenaTables() {
           {mode === "map" ? <>
             <div className={styles.mapScroll} key={zone}>
               <div className={styles.floorImage} style={{ width: `max(${zoom * 630}px, ${zoom * 100}%)` }}>
-                <Image src="/switch-arena/switch-floor-demo.png" alt="" fill sizes="(max-width: 900px) 630px, 1000px" className={styles.floorBackdrop} />
-                <span className={styles.mapBadge}>{zone === "main" ? "Main floor" : zone === "gallery" ? "Gallery · Demo" : "First floor · Demo"}</span>
+                <Image src="/switch-arena/switch-floor-demo.png" alt="Illustrative Switch Arena seating plan" fill sizes="(max-width: 900px) 630px, 1000px" className={styles.floorBackdrop} />
+                <div className={styles.floorScrim} />
+                <span className={styles.mapBadge}>{zone === "main" ? "Main floor" : zone === "gallery" ? "Gallery" : "VIP � First floor"} � tap a table</span>
                 {visible.map((t, i) => <button type="button" key={t.id} className={`${styles.pin} ${selectedId === t.id ? styles.activePin : ""}`}
-                  style={position(i, zone)} aria-pressed={selectedId === t.id} aria-label={`${t.id}, ${t.label}`} onClick={() => choose(t)}>
-                  <TableDrawing table={t} selected={selectedId === t.id} /><span>{t.id}</span>
+                  style={position(i, zone)} aria-pressed={selectedId === t.id} aria-label={`${t.id}, ${t.label}, ${money(t.price)}`} onClick={() => choose(t)}>
+                  <TableDrawing table={t} selected={selectedId === t.id} /><span>{t.id}</span><small>{money(t.price)}</small>
                 </button>)}
               </div>
             </div>
             <p className={styles.hint}>Tap a table to select it. Swipe to explore on smaller screens.</p>
           </> : <div className={styles.list}>{visible.map((t) => <button type="button" key={t.id} aria-pressed={selectedId === t.id} onClick={() => choose(t)}>
-            <TableDrawing table={t} selected={selectedId === t.id} /><span><strong>{t.id}</strong><small>{t.label}</small></span>
+            <TableDrawing table={t} selected={selectedId === t.id} /><span><strong>{t.id}</strong><small>{t.label}</small><b>{money(t.price)}</b></span>
           </button>)}</div>}
-          {zone === "vip" && <p className={styles.hint}>VIP table for 8 is awaiting quantity confirmation.</p>}
-          <p className={styles.disclaimer}><Info size={15} /> Illustrative venue render and table positions. Actual layout and availability await venue confirmation.</p>
+          <p className={styles.disclaimer}><Info size={15} /> Map locations are illustrative. Table counts and seating are based on the organiser's supplied plan; final live availability is subject to confirmation.</p>
+        </div>
+        <div className={styles.priceGuide}><div><strong>Table packages</strong><small>Package price is for the full table</small></div>
+          {[2, 4, 6, 8, 10].map((capacity) => <span key={capacity}><b>{capacity} seats</b><strong>{money(priceByCapacity[capacity])}</strong></span>)}
         </div>
       </section>
+
       <aside className={styles.summary} id="switch-selection">
-        <p className={styles.eyebrow}>STEP 02</p><h2>Your selection</h2>
+        <p className={styles.eyebrow}>STEP 02</p><h2>Your reservation</h2>
         {selected ? <>
           <div className={styles.selectedCard}><TableDrawing table={selected} selected /><div><small>{zones.find((z) => z.id === selected.zone)?.name}</small><strong>{selected.id}</strong><span>{selected.label}</span></div>
             <button type="button" aria-label="Remove table" onClick={remove}><X size={16} /></button></div>
@@ -183,32 +247,47 @@ export default function SwitchArenaTables() {
             <div>{allSeats(selected.capacity).map((n) => <button type="button" key={n} aria-label={`Seat ${n}`} aria-pressed={seats.includes(n)}
               disabled={seats.length === 1 && seats.includes(n)} onClick={() => setSeats((s) => s.includes(n) ? s.filter((v) => v !== n) : [...s, n].sort((a, b) => a - b))}>{n}</button>)}</div>
           </div>
-          <div className={styles.extra}><div><strong>Extra guests</strong><small>₹1,500 each, subject to availability</small></div>
+          <fieldset className={styles.packageChoice}><legend>Choose your drinks</legend><small>Included in the {money(selected.price)} table package</small>
+            <div>{drinkOptions.map((option) => <label key={option} className={drink === option ? styles.choiceActive : ""}><input type="radio" name="switch-drinks" value={option} checked={drink === option} onChange={() => setDrink(option)} /><span>{option}</span></label>)}</div>
+          </fieldset>
+          <fieldset className={styles.packageChoice}><legend>Choose one food item</legend><small>Pick one option for your table</small>
+            <div className={styles.foodOptions}>{foodChoices.map((option) => <label key={option.id} className={food === option.id ? styles.choiceActive : ""}><input type="radio" name="switch-food" value={option.id} checked={food === option.id} onChange={() => setFood(option.id)} /><span>{option.label}<small>{option.type}</small></span></label>)}</div>
+          </fieldset>
+          <div className={styles.included}><Check size={16} /><span><strong>On the house</strong>Fruit salad &amp; peanut fry</span></div>
+          <div className={styles.extra}><div><strong>Extra guests</strong><small>{money(1500)} each, subject to availability</small></div>
             <div className={styles.stepper}><button type="button" disabled={extra === 0} onClick={() => setExtra(extra - 1)} aria-label="Remove extra guest"><Minus size={15} /></button>
               <span aria-live="polite">{extra}</span><button type="button" disabled={extra >= 10} onClick={() => setExtra(extra + 1)} aria-label="Add extra guest"><Plus size={15} /></button></div></div>
-          <div className={styles.cost}><div><span>Table price</span><strong>Pending</strong></div><div><span>Extra guests × {extra}</span><strong>{money(extra * 1500)}</strong></div></div>
-          <button type="button" className={styles.primary} onClick={() => { setReview(true); setConfirmed(false); }}>Review selection <Check size={17} /></button>
-        </> : <div className={styles.empty}><Armchair size={30} /><strong>No table selected</strong><span>Tap any table on the plan or choose one from the list.</span></div>}
-        <p className={styles.notice}><Users size={16} /> Booking customers only. No walk-ins.</p>
-        <p className={styles.hint}>Preview only. Final pricing and inclusions are pending.</p>
+          <div className={styles.cost}><div><span>Table package</span><strong>{money(selected.price)}</strong></div><div><span>Extra guests x {extra}</span><strong>{money(extra * 1500)}</strong></div><div className={styles.total}><span>Total preview</span><strong>{money(selected.price + extra * 1500)}</strong></div></div>
+          <button type="button" className={styles.primary} onClick={() => { setReview(true); setConfirmed(false); }}>Review reservation <Check size={17} /></button>
+        </> : <div className={styles.empty}><Armchair size={30} /><strong>No table selected</strong><span>Tap a table on the plan or choose one from the list.</span></div>}
+        <p className={styles.notice}><Users size={16} /> Table reservations are strictly for booking customers. No walk-ins.</p>
+        <p className={styles.hint}>All package selections and table availability are subject to organiser confirmation.</p>
       </aside>
     </div>
-    {selected && <div className={styles.mobileBar}><button type="button" onClick={() => document.getElementById("switch-selection")?.scrollIntoView({ behavior: "smooth" })}>{selected.id} · Details</button>
-      <button type="button" className={styles.primary} onClick={() => { setReview(true); setConfirmed(false); }}>Review selection</button></div>}
+    {selected && <div className={styles.mobileBar}><button type="button" onClick={() => document.getElementById("switch-selection")?.scrollIntoView({ behavior: "smooth" })}>{selected.id} � {money(selected.price)}</button>
+      <button type="button" className={styles.primary} onClick={() => { setReview(true); setConfirmed(false); }}>Review reservation</button></div>}
     {review && selected && <div className={styles.overlay} onClick={() => setReview(false)}>
       <section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="review-title" onClick={(e) => e.stopPropagation()}>
         <button type="button" className={styles.close} onClick={() => setReview(false)} aria-label="Close review" autoFocus><X size={20} /></button>
-        <p className={styles.eyebrow}>BOOKING PREVIEW</p><h2 id="review-title">{confirmed ? "Selection ready" : "Review your table"}</h2>
+        <p className={styles.eyebrow}>RESERVATION REVIEW</p><h2 id="review-title">{confirmed ? "Selection ready" : "Review your table"}</h2>
         <div className={styles.selectedCard}><TableDrawing table={selected} selected /><div><strong>{selected.id}</strong><span>{selected.label}</span><small>{zones.find((z) => z.id === selected.zone)?.name}</small></div></div>
-        <p className={styles.hint}>Preferred seats · {seats.join(", ")}</p>
-        <div className={styles.cost}><div><span>Extra guests × {extra}</span><strong>{money(extra * 1500)}</strong></div><div><span>Table price</span><strong>Pending</strong></div></div>
+        <div className={styles.reviewDetails}><p><span>Preferred seats</span><strong>{seats.join(", ")}</strong></p><p><span>Drinks</span><strong>{drink}</strong></p><p><span>Food</span><strong>{foodChoices.find((option) => option.id === food)?.label}</strong></p><p><span>On the house</span><strong>Fruit salad &amp; peanut fry</strong></p></div>
+        <div className={styles.cost}><div><span>Table package</span><strong>{money(selected.price)}</strong></div><div><span>Extra guests x {extra}</span><strong>{money(extra * 1500)}</strong></div><div className={styles.total}><span>Total preview</span><strong>{money(selected.price + extra * 1500)}</strong></div></div>
         {confirmed ? <p className={styles.notice}><Check size={17} /> Preview confirmed. No reservation or payment was made.</p>
-          : loading ? <p className={styles.hint}>Checking sign-in…</p>
-          : !isAuthenticated ? <><p className={styles.hint}>Sign in to continue. Your selection will be saved and restored here.</p>
+          : loading ? <p className={styles.hint}>Checking sign-in.</p>
+          : !isAuthenticated ? <><p className={styles.hint}>Sign in to continue. Your table, drinks and food choices will be saved and restored here.</p>
             <button type="button" className={styles.primary} onClick={login}><LogIn size={17} /> Sign in to continue</button></>
-          : <><p className={styles.hint}>Signed in. Live reservations will open after pricing and availability are confirmed.</p>
+          : <><p className={styles.hint}>Signed in. Live reservations will open after organiser confirmation.</p>
             <button type="button" className={styles.primary} onClick={() => setConfirmed(true)}>Confirm preview <Check size={17} /></button></>}
       </section>
     </div>}
+    {galleryImage !== null && <div className={styles.lightbox} role="dialog" aria-modal="true" aria-label="Switch Arena venue gallery" onClick={() => setGalleryImage(null)}>
+      <button type="button" className={styles.lightboxClose} onClick={() => setGalleryImage(null)} aria-label="Close gallery"><X size={22} /></button>
+      <button type="button" className={styles.galleryArrow} onClick={(event) => { event.stopPropagation(); setGalleryImage((i) => i === null ? 0 : (i + galleryImages.length - 1) % galleryImages.length); }} aria-label="Previous photo"><ChevronLeft size={24} /></button>
+      <div className={styles.lightboxImage} onClick={(event) => event.stopPropagation()}><Image src={assetSources[galleryImages[galleryImage].key] || "/switch-arena/switch-floor-demo.png"} alt={galleryImages[galleryImage].alt} fill unoptimized sizes="92vw" /></div>
+      <button type="button" className={styles.galleryArrow} onClick={(event) => { event.stopPropagation(); setGalleryImage((i) => i === null ? 0 : (i + 1) % galleryImages.length); }} aria-label="Next photo"><ChevronRight size={24} /></button>
+      <span className={styles.galleryCount}>{galleryImage + 1} / {galleryImages.length}</span>
+    </div>}
   </main>;
 }
+
