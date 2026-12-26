@@ -102,6 +102,7 @@ exports.createBooking = async (req, res) => {
     const now = new Date();
     const occupied = await SwitchArenaBooking.findOne({ tableId, $or: [{ status: 'confirmed' }, { status: 'pending_confirmation', createdAt: { $gte: new Date(now.getTime() - holdWindowMs) } }] }).lean();
     if (occupied) {
+      const holdExpiresAt = new Date(new Date(occupied.createdAt).getTime() + holdWindowMs).toISOString();
       const sameCheckout = String(occupied.user) === String(req.user._id) && occupied.paymentStatus === 'pending' &&
         occupied.customerName === customerName && occupied.phone === phone && occupied.drink === body.drink &&
         occupied.food === food && occupied.extraGuests === extraGuests &&
@@ -109,10 +110,14 @@ exports.createBooking = async (req, res) => {
       if (sameCheckout && occupied.razorpayOrderId) {
         const existingOrder = await razorpay.orders.fetch(occupied.razorpayOrderId);
         if (existingOrder.status === 'created') {
-          return res.status(200).json({ success: true, data: { bookingRef: occupied.bookingRef, status: occupied.status, orderId: existingOrder.id, amount: existingOrder.amount, currency: existingOrder.currency, key: process.env.RAZORPAY_KEY_ID, name: 'Switch Arena', description: 'Table for ' + table.capacity + ' · New Year’s Eve', prefill: { name: occupied.customerName, contact: occupied.phone }, holdExpiresAt: new Date(new Date(occupied.createdAt).getTime() + holdWindowMs).toISOString() } });
+          return res.status(200).json({ success: true, data: { bookingRef: occupied.bookingRef, status: occupied.status, orderId: existingOrder.id, amount: existingOrder.amount, currency: existingOrder.currency, key: process.env.RAZORPAY_KEY_ID, name: 'Switch Arena', description: 'Table for ' + table.capacity + ' · New Year’s Eve', prefill: { name: occupied.customerName, contact: occupied.phone }, holdExpiresAt } });
         }
       }
-      return res.status(409).json({ success: false, message: 'This table is currently reserved or being checked out. Please select another table.' });
+      return res.status(409).json({
+        success: false,
+        message: 'This table is temporarily held while another checkout is being completed.',
+        data: { holdExpiresAt },
+      });
     }
     const amount = prices[table.capacity] + extraGuests * 1500;
     const bookingRef = 'SW-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
