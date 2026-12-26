@@ -647,8 +647,8 @@ exports.adminListBookings = async (req, res) => {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
-    const filter = {};
-    if (req.query.status) filter.status = req.query.status;
+    // Dashboards show only captured, non-test bookings.
+    const filter = { status: 'completed', test: { $ne: true } };
     const [items, total] = await Promise.all([
       EuphoriaBooking.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit)
         .select('orderId paymentId contact entry camping amount status test campingPeople createdAt tickets'),
@@ -677,18 +677,27 @@ exports.adminListBookings = async (req, res) => {
 exports.adminStats = async (req, res) => {
   try {
     const config = await ensureConfig();
-    const completed = await EuphoriaBooking.find({ status: 'completed' })
-      .select('amount test entry camping tickets campingPeople');
+    const completed = await EuphoriaBooking.find({ status: 'completed', test: { $ne: true } })
+      .select('amount entry camping tickets campingPeople');
     let revenue = 0;
-    let testRevenue = 0;
     let entryPeople = 0;
     let campingPeople = 0;
+    let tentPeople = 0;
+    let tentRevenue = 0;
+    let nonTentCampingPeople = 0;
     const perDayEntry = {};
     config.festivalDays.forEach((d) => { perDayEntry[d] = 0; });
     completed.forEach((b) => {
-      if (b.test) testRevenue += b.amount; else revenue += b.amount;
+      revenue += Number(b.amount || 0);
       entryPeople += Number(b.entry?.people || 0);
-      campingPeople += Number(b.camping?.people || 0);
+      const bookedCampingPeople = Number(b.camping?.people || 0);
+      campingPeople += bookedCampingPeople;
+      if (b.camping?.type === 'tent' && bookedCampingPeople > 0) {
+        tentPeople += bookedCampingPeople;
+        tentRevenue += Number(b.camping?.amount || 0);
+      } else {
+        nonTentCampingPeople += bookedCampingPeople;
+      }
       (b.tickets || []).forEach((t) => {
         if (t.admitsEntry) {
           t.validDays.forEach((d) => { if (perDayEntry[d] !== undefined) perDayEntry[d] += 1; });
@@ -700,9 +709,11 @@ exports.adminStats = async (req, res) => {
       data: {
         bookings: completed.length,
         revenue,
-        testRevenue,
         entryPeople,
         campingPeople,
+        tentPeople,
+        tentRevenue,
+        nonTentCampingPeople,
         camping: { booked: config.campingBooked, capacity: config.campingCapacity, available: Math.max(0, config.campingCapacity - config.campingBooked) },
         expectedAttendancePerDay: perDayEntry,
         bookingOpen: config.bookingOpen,
