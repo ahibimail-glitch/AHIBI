@@ -19,6 +19,16 @@ const zones: { id: Zone; name: string; detail: string }[] = [
   { id: "gallery", name: "Gallery", detail: "Gallery tables" },
   { id: "vip", name: "VIP · First floor", detail: "VIP tables" },
 ];
+const tableOptions: { key: string; zone: Zone; capacity: number; name: string }[] = [
+  { key: "main-2", zone: "main", capacity: 2, name: "Table for 2" },
+  { key: "main-4", zone: "main", capacity: 4, name: "Table for 4" },
+  { key: "gallery-4", zone: "gallery", capacity: 4, name: "Gallery · Table for 4" },
+  { key: "main-6", zone: "main", capacity: 6, name: "Table for 6" },
+  { key: "gallery-6", zone: "gallery", capacity: 6, name: "Gallery · Table for 6" },
+  { key: "main-8", zone: "main", capacity: 8, name: "Table for 8" },
+  { key: "vip-8", zone: "vip", capacity: 8, name: "VIP · Table for 8" },
+  { key: "vip-10", zone: "vip", capacity: 10, name: "VIP · Table for 10" },
+];
 const priceByCapacity: Record<number, number> = { 2: 10000, 4: 15000, 6: 18000, 8: 20000, 10: 25000 };
 function makeTables(zone: Zone, capacity: number, count: number, prefix: string, label: string): Table[] {
   return Array.from({ length: count }, (_, i) => ({ id: prefix + String(i + 1).padStart(2, "0"), capacity, zone, label, price: priceByCapacity[capacity] }));
@@ -86,7 +96,7 @@ function position(index: number, zone: Zone) {
 export default function SwitchArenaTables() {
   const router = useRouter();
   const { user, isAuthenticated, loading } = useAuth({ redirectPath: null });
-  const [zone, setZone] = useState<Zone>("main");
+  const [tableOptionKey, setTableOptionKey] = useState("main-2");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [seats, setSeats] = useState<number[]>([]);
   const [extra, setExtra] = useState(0);
@@ -105,8 +115,9 @@ export default function SwitchArenaTables() {
   const [galleryImage, setGalleryImage] = useState<number | null>(null);
   const [assetSources, setAssetSources] = useState<Record<string, string>>({});
   const selected = tables.find((t) => t.id === selectedId);
-  const visible = tables.filter((t) => t.zone === zone);
-  const visibleCapacityCounts = [2, 4, 6, 8, 10].map((capacity) => ({ capacity, count: visible.filter((table) => table.capacity === capacity).length })).filter((entry) => entry.count > 0);
+  const selectedOption = tableOptions.find((option) => option.key === tableOptionKey) || tableOptions[0];
+  const zone = selectedOption.zone;
+  const visible = tables.filter((table) => table.zone === zone && table.capacity === selectedOption.capacity);
   const host = guides.find((g) => g.id === guide)!;
   const drinkOptions = selected ? drinksByCapacity[selected.capacity] : [];
 
@@ -118,7 +129,7 @@ export default function SwitchArenaTables() {
         const table = tables.find((t) => t.id === saved.id);
         if (table) {
           setSelectedId(table.id);
-          setZone(table.zone);
+          setTableOptionKey(`${table.zone}-${table.capacity}`);
           const valid = Array.isArray(saved.seats) ? allSeats(table.capacity).filter((n) => saved.seats?.includes(n)) : [];
           setSeats(valid.length ? valid : allSeats(table.capacity));
           setExtra(table.capacity === 2 ? 0 : (Number.isInteger(saved.extra) ? Math.max(0, Math.min(10, saved.extra!)) : 0));
@@ -235,18 +246,21 @@ export default function SwitchArenaTables() {
         <div className={styles.heading}><div><p className={styles.eyebrow}>STEP 01</p><h2 id="floor-title">Choose your table</h2></div>
           <div className={styles.mode}>{(["map", "list"] as const).map((m) => <button type="button" key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m === "map" ? "Floor plan" : "Table list"}</button>)}</div>
         </div>
-        <div className={styles.zones}>{zones.map((z) => <button type="button" key={z.id} aria-pressed={zone === z.id} onClick={() => { setZone(z.id); setZoom(1); }}>
-          {z.id === "vip" ? <Crown size={18} /> : <Armchair size={18} />}<span>{z.name}<small>{z.detail}</small></span>
-        </button>)}</div>
+        <div className={styles.tableTypes} aria-label="Choose a table type">{tableOptions.map((option) => {
+          const count = tables.filter((table) => table.zone === option.zone && table.capacity === option.capacity).length;
+          const location = zones.find((item) => item.id === option.zone)?.name || "";
+          return <button type="button" key={option.key} aria-pressed={tableOptionKey === option.key} onClick={() => { setTableOptionKey(option.key); setZoom(1); }}>
+            <strong>{option.name}</strong><small>{location} · {count} {count === 1 ? "table" : "tables"}</small>
+          </button>;
+        })}</div>
         <div className={styles.mapPanel}>
-          <div className={styles.mapHeader}><div><strong>{zones.find((z) => z.id === zone)?.name}</strong><small>{visible.length} tables in this zone · exact organiser count</small></div>
+          <div className={styles.mapHeader}><div><strong>{zones.find((z) => z.id === zone)?.name}</strong><small>{visible.length} {visible.length === 1 ? "table" : "tables"} available · {selectedOption.name}</small></div>
             {mode === "map" && <div className={styles.zoom}>
               <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(Math.max(1, zoom - .25))}><ZoomOut size={16} /></button>
               <span>{Math.round(zoom * 100)}%</span>
               <button type="button" aria-label="Zoom in" disabled={zoom >= 2} onClick={() => setZoom(Math.min(2, zoom + .25))}><ZoomIn size={16} /></button>
             </div>}
           </div>
-          <div className={styles.countBreakdown} aria-label="Table count by seating capacity">{visibleCapacityCounts.map(({ capacity, count }) => <span key={capacity}><b>{capacity} seats</b><strong>× {count}</strong></span>)}</div>
           {mode === "map" ? <>
             <div className={styles.mapScroll} key={zone}>
               <div className={styles.floorImage} style={{ width: `max(${zoom * 630}px, ${zoom * 100}%)` }}>
