@@ -193,12 +193,11 @@ export default function SwitchArenaTables() {
     <header className={styles.header}>
       <div className={styles.brand}>
         <a className={styles.ahibiBrand} href="/" aria-label="Ahibi home"><Image src="/images/LogoB.png" alt="Ahibi" width={180} height={54} priority /></a>
-        <span className={styles.brandDivider} aria-hidden="true" />
-        <div className={styles.switchBrand}><Image src="/switch-arena/switch-logo.webp" alt="Switch Music Arena" width={126} height={74} unoptimized priority /></div>
       </div>
       <div className={styles.preview}><i /> Tables by reservation</div>
     </header>
     <section className={styles.hero}>
+      <div className={styles.heroWatermark} aria-hidden="true"><Image src="/switch-arena/switch-logo.webp" alt="" width={420} height={630} unoptimized priority /></div>
       <div className={styles.confetti} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
       <div className={styles.heroInner}>
         <div><p className={styles.eyebrow}>SWITCH ARENA · NEW YEAR’S EVE</p>
