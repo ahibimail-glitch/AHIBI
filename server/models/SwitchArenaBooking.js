@@ -10,7 +10,7 @@ const SwitchArenaBookingSchema = new mongoose.Schema({
   zone: { type: String, required: true, enum: ['main', 'gallery', 'vip'] },
   packagePrice: { type: Number, required: true },
   extraGuests: { type: Number, min: 0, max: 10, default: 0 },
-  extraGuestRate: { type: Number, default: 1500 },
+  extraGuestRate: { type: Number, default: 2000 },
   estimatedTotal: { type: Number, required: true },
   drink: { type: String, required: true },
   food: { type: String, required: true, enum: ['chilli-chicken', 'pork-bhujia', 'salt-corn', 'dragon-paneer'] },
