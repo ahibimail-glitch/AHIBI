@@ -15,6 +15,7 @@ import StickyHeroCards from "@/components/StickyHeroCards"
 import { format } from "date-fns"
 import { getNuscMatchArtwork, getNuscMatchSlug, getNextNuscMatchDate } from "@/lib/nuscHomeMatches"
 import { NUSC_HOME_MATCH_SERIES_ID, NUSC_HOME_MATCH_SERIES, EUPHORIA_FESTIVAL_ID, EUPHORIA_FESTIVAL } from "@/lib/homepageSpecialEvents"
+import SwitchArenaFeatured from "@/components/SwitchArenaFeatured"
 
 type PublicArtist = {
   _id: string
@@ -849,6 +850,8 @@ function LegacyHomePage() {
 
 
 
+
+          <SwitchArenaFeatured />
 
           {/* Featured Events Section */}
           <section className="py-4 sm:py-6 md:py-8 ">
