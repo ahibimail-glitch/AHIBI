@@ -69,7 +69,9 @@ export default function SwitchArenaBookings() {
     ].some((value) => String(value || "").toLowerCase().includes(needle)));
   }, [bookings, query]);
 
-  const confirmed = bookings.filter((booking) => booking.status === "confirmed" && booking.paymentStatus === "completed").length;\n  const checkedIn = bookings.filter((booking) => booking.paymentStatus === "completed" && booking.checkInStatus === "checked_in").length;\n  const notCheckedIn = Math.max(0, confirmed - checkedIn);
+  const confirmed = bookings.filter((booking) => booking.status === "confirmed" && booking.paymentStatus === "completed").length;
+  const checkedIn = bookings.filter((booking) => booking.paymentStatus === "completed" && booking.checkInStatus === "checked_in").length;
+  const notCheckedIn = Math.max(0, confirmed - checkedIn);
   const pending = bookings.filter((booking) => booking.status === "pending_confirmation").length;
 
   function exportCsv() {
@@ -106,10 +108,11 @@ export default function SwitchArenaBookings() {
       </div>
     </div>
 
-    <div className="grid gap-3 sm:grid-cols-3">
-      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><CalendarDays className="h-4 w-4 text-violet-600" /> All requests</div><strong className="mt-2 block text-2xl text-slate-900">{bookings.length}</strong></article>
-      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><Clock3 className="h-4 w-4 text-amber-600" /> Awaiting confirmation</div><strong className="mt-2 block text-2xl text-slate-900">{pending}</strong></article>
-      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><CircleCheck className="h-4 w-4 text-emerald-600" /> Confirmed</div><strong className="mt-2 block text-2xl text-slate-900">{confirmed}</strong></article>
+    <div className="grid gap-3 sm:grid-cols-4">
+      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><CalendarDays className="h-4 w-4 text-violet-600" /> All bookings</div><strong className="mt-2 block text-2xl text-slate-900">{bookings.length}</strong></article>
+      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><Clock3 className="h-4 w-4 text-amber-600" /> Payment pending</div><strong className="mt-2 block text-2xl text-slate-900">{pending}</strong></article>
+      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><CircleCheck className="h-4 w-4 text-emerald-600" /> Paid tables</div><strong className="mt-2 block text-2xl text-slate-900">{confirmed}</strong><span className="text-xs text-slate-500">{notCheckedIn} not checked in</span></article>
+      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><CircleCheck className="h-4 w-4 text-blue-600" /> Checked in</div><strong className="mt-2 block text-2xl text-slate-900">{checkedIn}</strong></article>
     </div>
 
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
