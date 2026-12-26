@@ -3,7 +3,7 @@ import SwitchArenaTables from "@/components/SwitchArenaTables";
 
 export const metadata: Metadata = {
   title: "Switch Arena Table Reservations | Ahibi",
-  description: "Choose your Switch Arena table, package and food selections.",
+  description: "Reserve a table for Switch Arena’s New Year’s Eve with The Afterparty Band on 31 December 2026. See package inclusions and choose your food.",
   robots: { index: false, follow: false },
 };
 
