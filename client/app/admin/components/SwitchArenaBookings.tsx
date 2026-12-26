@@ -17,6 +17,9 @@ type SwitchBooking = {
   drink: string;
   food: string;
   status: "pending_confirmation" | "confirmed" | "cancelled";
+  paymentStatus?: string;
+  checkInStatus?: "checked_in" | "not_checked_in";
+  checkedInAt?: string | null;
   createdAt: string;
 };
 
@@ -69,16 +72,18 @@ export default function SwitchArenaBookings() {
     ].some((value) => String(value || "").toLowerCase().includes(needle)));
   }, [bookings, query]);
 
-  const confirmed = bookings.filter((booking) => booking.status === "confirmed").length;
+  const confirmed = bookings.filter((booking) => booking.status === "confirmed" && booking.paymentStatus === "completed").length;
+  const checkedIn = bookings.filter((booking) => booking.paymentStatus === "completed" && booking.checkInStatus === "checked_in").length;
+  const notCheckedIn = Math.max(0, confirmed - checkedIn);
   const pending = bookings.filter((booking) => booking.status === "pending_confirmation").length;
 
   function exportCsv() {
-    const columns = ["Booking ref", "Customer", "Phone", "Table", "Seats", "Area", "Package", "Extra guests", "Estimated total", "Drink package", "Food choice", "Status", "Booked at"];
+    const columns = ["Booking ref", "Customer", "Phone", "Table", "Seats", "Area", "Package", "Extra guests", "Total", "Drink package", "Food choice", "Payment", "Check-in", "Checked in at", "Booked at"];
     const rows = filtered.map((booking) => [
       booking.bookingRef, booking.customerName, booking.phone, booking.tableId, booking.capacity,
       zoneLabel(booking.zone), booking.packagePrice, booking.extraGuests,
       booking.estimatedTotal || booking.packagePrice, booking.drink, foodLabel[booking.food] || booking.food,
-      booking.status, new Date(booking.createdAt).toLocaleString("en-IN"),
+      booking.paymentStatus === "completed" ? "Paid" : "Payment pending", booking.checkInStatus === "checked_in" ? "Checked in" : "Not checked in", booking.checkedInAt ? new Date(booking.checkedInAt).toLocaleString("en-IN") : "", new Date(booking.createdAt).toLocaleString("en-IN"),
     ]);
     const csv = [columns, ...rows].map((row) => row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -94,7 +99,7 @@ export default function SwitchArenaBookings() {
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet-700">Switch Arena · New Year’s Eve</p>
         <h2 className="mt-1 text-2xl font-bold text-slate-900">Table bookings</h2>
-        <p className="mt-1 text-sm text-slate-600">Reservation requests, guest contacts and selected packages.</p>
+        <p className="mt-1 text-sm text-slate-600">Paid table tickets, guest contacts and live check-in status.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
@@ -106,10 +111,11 @@ export default function SwitchArenaBookings() {
       </div>
     </div>
 
-    <div className="grid gap-3 sm:grid-cols-3">
-      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><CalendarDays className="h-4 w-4 text-violet-600" /> All requests</div><strong className="mt-2 block text-2xl text-slate-900">{bookings.length}</strong></article>
-      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><Clock3 className="h-4 w-4 text-amber-600" /> Awaiting confirmation</div><strong className="mt-2 block text-2xl text-slate-900">{pending}</strong></article>
-      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><CircleCheck className="h-4 w-4 text-emerald-600" /> Confirmed</div><strong className="mt-2 block text-2xl text-slate-900">{confirmed}</strong></article>
+    <div className="grid gap-3 sm:grid-cols-4">
+      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><CalendarDays className="h-4 w-4 text-violet-600" /> All bookings</div><strong className="mt-2 block text-2xl text-slate-900">{bookings.length}</strong></article>
+      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><Clock3 className="h-4 w-4 text-amber-600" /> Payment pending</div><strong className="mt-2 block text-2xl text-slate-900">{pending}</strong></article>
+      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><CircleCheck className="h-4 w-4 text-emerald-600" /> Paid tables</div><strong className="mt-2 block text-2xl text-slate-900">{confirmed}</strong><span className="text-xs text-slate-500">{notCheckedIn} not checked in</span></article>
+      <article className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><CircleCheck className="h-4 w-4 text-blue-600" /> Checked in</div><strong className="mt-2 block text-2xl text-slate-900">{checkedIn}</strong></article>
     </div>
 
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -135,16 +141,16 @@ export default function SwitchArenaBookings() {
                 <td className="px-4 py-4"><strong className="text-slate-900">{booking.tableId} · {booking.capacity} seats</strong><span className="mt-1 block text-xs text-slate-500">{zoneLabel(booking.zone)}</span>{booking.extraGuests > 0 && <span className="mt-1 block text-xs text-slate-500">+{booking.extraGuests} extras @ {money(booking.extraGuestRate)}</span>}</td>
                 <td className="max-w-xs px-4 py-4"><strong className="block text-slate-900">{booking.drink}</strong><span className="mt-1 block text-slate-600">{foodLabel[booking.food] || booking.food}</span><span className="mt-1 block text-xs text-slate-500">Package {money(booking.packagePrice)}</span></td>
                 <td className="px-4 py-4 font-bold text-slate-900">{money(booking.estimatedTotal || booking.packagePrice)}</td>
-                <td className="px-4 py-4"><span className={booking.status === "confirmed" ? "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700" : booking.status === "cancelled" ? "rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600" : "rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800"}>{booking.status === "pending_confirmation" ? "Awaiting confirmation" : booking.status}</span></td>
+                <td className="px-4 py-4"><span className={booking.paymentStatus === "completed" ? "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700" : "rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800"}>{booking.paymentStatus === "completed" ? "Paid" : "Payment pending"}</span><span className={"mt-2 block rounded-full px-2.5 py-1 text-xs font-semibold " + (booking.checkInStatus === "checked_in" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600")}>{booking.checkInStatus === "checked_in" ? "Checked in" : "Not checked in"}</span>{booking.checkedInAt && <span className="mt-1 block text-xs text-slate-500">{new Date(booking.checkedInAt).toLocaleString("en-IN")}</span>}</td>
               </tr>)}
             </tbody>
           </table>
         </div>
         <div className="space-y-3 p-3 md:hidden">
           {filtered.map((booking) => <article key={booking.bookingRef} className="rounded-lg border border-slate-200 p-3">
-            <div className="flex items-start justify-between gap-3"><div><span className="text-xs font-semibold text-violet-700">{booking.bookingRef}</span><h4 className="font-bold text-slate-900">{booking.customerName}</h4><a className="text-sm text-blue-700" href={`tel:${booking.phone}`}>{booking.phone}</a></div><span className="rounded-full bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800">{booking.status === "pending_confirmation" ? "Awaiting confirmation" : booking.status}</span></div>
+            <div className="flex items-start justify-between gap-3"><div><span className="text-xs font-semibold text-violet-700">{booking.bookingRef}</span><h4 className="font-bold text-slate-900">{booking.customerName}</h4><a className="text-sm text-blue-700" href={`tel:${booking.phone}`}>{booking.phone}</a></div><span className={"rounded-full px-2 py-1 text-[11px] font-semibold " + (booking.paymentStatus === "completed" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800")}>{booking.paymentStatus === "completed" ? "Paid" : "Payment pending"}</span></div>
             <div className="mt-3 grid grid-cols-2 gap-3 text-sm"><div><span className="block text-xs text-slate-500">Table</span><strong>{booking.tableId} · {booking.capacity} seats</strong><span className="block text-xs text-slate-500">{zoneLabel(booking.zone)}</span></div><div><span className="block text-xs text-slate-500">Package</span><strong>{money(booking.estimatedTotal || booking.packagePrice)}</strong></div><div><span className="block text-xs text-slate-500">Drink</span>{booking.drink}</div><div><span className="block text-xs text-slate-500">Food</span>{foodLabel[booking.food] || booking.food}</div></div>
-          </article>)}
+          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-sm"><span className="text-slate-500">Entry check-in</span><strong className={booking.checkInStatus === "checked_in" ? "text-blue-700" : "text-slate-600"}>{booking.checkInStatus === "checked_in" ? "Checked in" : booking.paymentStatus === "completed" ? "Not checked in" : "Awaiting payment"}</strong></div>{booking.checkedInAt && <p className="mt-1 text-xs text-slate-500">{new Date(booking.checkedInAt).toLocaleString("en-IN")}</p>}</article>)}
         </div>
       </div>}
     {lastUpdated && <p className="text-right text-xs text-slate-500">Updated {lastUpdated.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</p>}
