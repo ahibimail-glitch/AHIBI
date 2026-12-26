@@ -115,7 +115,7 @@ exports.createBooking = async (req, res) => {
       }
       return res.status(409).json({
         success: false,
-        message: 'This table is temporarily held while another checkout is being completed.',
+        message: 'This table is temporarily reserved during another checkout. Please try again after the countdown.',
         data: { holdExpiresAt },
       });
     }

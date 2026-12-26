@@ -221,3 +221,16 @@
 @media (max-width: 560px) {
   .heroWatermark { top: 7%; right: -18px; width: 226px; height: 339px; opacity: .32; }
 }
+
+
+.holdNoticeOverlay { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 18px; background: rgba(24, 17, 30, .52); backdrop-filter: blur(5px); animation: holdNoticeFade .16s ease-out; }
+.holdNotice { width: min(430px, 100%); padding: 22px; border: 1px solid rgba(111, 58, 166, .16); border-radius: 20px; background: #fff; color: var(--ink); box-shadow: 0 24px 70px rgba(33, 18, 45, .28); animation: holdNoticeLift .2s ease-out; }
+.holdNoticeIcon { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: 12px; border-radius: 14px; color: #603491; background: #f2eafb; }
+.holdNotice h2 { margin: 5px 0 8px; font-size: clamp(21px, 5vw, 27px); line-height: 1.12; }
+.holdNotice > p:not(.eyebrow) { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.holdNoticeActions { display: grid; grid-template-columns: .75fr 1.25fr; gap: 9px; margin-top: 18px; }
+.holdNoticeBack { min-height: 44px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 11px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+@keyframes holdNoticeFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes holdNoticeLift { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media(max-width: 420px) { .holdNoticeActions { grid-template-columns: 1fr; } }
+@media(prefers-reduced-motion: reduce) { .holdNoticeOverlay, .holdNotice { animation: none; } }

@@ -122,6 +122,7 @@ export default function SwitchArenaTables() {
   const [zoom, setZoom] = useState(1);
   const [ready, setReady] = useState(false);
   const [review, setReview] = useState(false);
+  const [holdNoticeOpen, setHoldNoticeOpen] = useState(false);
   const [bookingRef, setBookingRef] = useState<string | null>(null);
   const [bookingHoldExpiresAt, setBookingHoldExpiresAt] = useState<number | null>(null);
   const [holdSecondsLeft, setHoldSecondsLeft] = useState<number | null>(null);
@@ -394,8 +395,20 @@ export default function SwitchArenaTables() {
           : !isAuthenticated ? <><p className={styles.hint}>Sign in to continue. Your table and package choices will be saved and restored here.</p><button type="button" className={styles.primary} onClick={login}><LogIn size={17} /> Sign in to continue</button></>
           : <><div className={styles.contactFields}><label>Booking under the name of<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} maxLength={100} autoComplete="name" /></label><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={18} autoComplete="tel" /></label></div>
             {bookingError && <p className={styles.bookingError} role="alert">{bookingError}{holdSecondsLeft !== null && (holdSecondsLeft > 0 ? ` You can retry in ${Math.floor(holdSecondsLeft / 60)}:${String(holdSecondsLeft % 60).padStart(2, "0")}.` : " You can check availability again now.")}</p>}{!bookingRef && <><p className={styles.hint}>Razorpay will collect the table package payment. A QR ticket is generated after the payment is captured.</p>
-            <button type="button" className={styles.primary} disabled={bookingLoading || (holdSecondsLeft !== null && holdSecondsLeft > 0)} onClick={submitBooking}>{bookingLoading ? "Starting secure checkout…" : holdSecondsLeft !== null && holdSecondsLeft > 0 ? `Table held · retry in ${Math.floor(holdSecondsLeft / 60)}:${String(holdSecondsLeft % 60).padStart(2, "0")}` : "Pay and get ticket"} <ChevronRight size={17} /></button></>}</>}
+            <button type="button" className={styles.primary} disabled={bookingLoading || (holdSecondsLeft !== null && holdSecondsLeft > 0)} onClick={() => setHoldNoticeOpen(true)}>{bookingLoading ? "Starting secure checkout…" : holdSecondsLeft !== null && holdSecondsLeft > 0 ? `Table held · retry in ${Math.floor(holdSecondsLeft / 60)}:${String(holdSecondsLeft % 60).padStart(2, "0")}` : "Pay and get ticket"} <ChevronRight size={17} /></button></>}</>}
       </section>
+      {holdNoticeOpen && <div className={styles.holdNoticeOverlay} onClick={() => setHoldNoticeOpen(false)}>
+        <div className={styles.holdNotice} role="alertdialog" aria-modal="true" aria-labelledby="hold-notice-title" aria-describedby="hold-notice-copy" onClick={(event) => event.stopPropagation()}>
+          <span className={styles.holdNoticeIcon}><Info size={21} /></span>
+          <p className={styles.eyebrow}>BEFORE PAYMENT</p>
+          <h2 id="hold-notice-title">Your table will be held for 5 minutes</h2>
+          <p id="hold-notice-copy">When you continue, the table is reserved while you complete payment. If payment is not completed, the table stays held until the 5-minute timer ends, then it is released so you can try again.</p>
+          <div className={styles.holdNoticeActions}>
+            <button type="button" className={styles.holdNoticeBack} onClick={() => setHoldNoticeOpen(false)}>Go back</button>
+            <button type="button" className={styles.primary} onClick={() => { setHoldNoticeOpen(false); void submitBooking(); }}>Continue to payment <ChevronRight size={17} /></button>
+          </div>
+        </div>
+      </div>}
     </div>}
     {galleryImage !== null && <div className={styles.lightbox} role="dialog" aria-modal="true" aria-label="Switch Arena venue gallery" onClick={() => setGalleryImage(null)}>
       <button type="button" className={styles.lightboxClose} onClick={() => setGalleryImage(null)} aria-label="Close gallery"><X size={22} /></button>
