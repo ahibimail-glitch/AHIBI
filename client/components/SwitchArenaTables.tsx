@@ -127,6 +127,7 @@ export default function SwitchArenaTables() {
   const [bookingHoldExpiresAt, setBookingHoldExpiresAt] = useState<number | null>(null);
   const [holdSecondsLeft, setHoldSecondsLeft] = useState<number | null>(null);
   const [paidTicket, setPaidTicket] = useState<PaidTicket | null>(null);
+  const [confirmedTickets, setConfirmedTickets] = useState<PaidTicket[]>([]);
   const [paymentProof, setPaymentProof] = useState<PaymentProof | null>(null);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState("");
@@ -151,7 +152,7 @@ export default function SwitchArenaTables() {
           setSelectedId(table.id);
           setTableOptionKey(`${table.zone}-${table.capacity}`);
           const valid = Array.isArray(saved.seats) ? allSeats(table.capacity).filter((n) => saved.seats?.includes(n)) : [];
-          setSeats(valid.length ? valid : allSeats(table.capacity));
+          setSeats(Array.isArray(saved.seats) ? valid : allSeats(table.capacity));
           setExtra(table.capacity === 2 ? 0 : (Number.isInteger(saved.extra) ? Math.max(0, Math.min(10, saved.extra!)) : 0));
           setDrink(typeof saved.drink === "string" && drinksByCapacity[table.capacity].includes(saved.drink) ? saved.drink : drinksByCapacity[table.capacity][0]);
           setFood(foodChoices.some((option) => option.id === saved.food) ? saved.food! : defaultFood);
@@ -219,7 +220,9 @@ export default function SwitchArenaTables() {
       const verified = await fetch(`${api}/api/switch-arena/bookings/verify-payment`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(payment) });
       const settled = await verified.json();
       if (!verified.ok || !settled.success) throw new Error(settled.message || "Payment confirmation is still processing. Do not pay again; retry verification shortly.");
-      setPaidTicket(settled.data); setPaymentProof(null);
+      setPaidTicket(settled.data);
+      setConfirmedTickets((current) => current.some((ticket) => ticket.bookingRef === settled.data.bookingRef) ? current : [...current, settled.data]);
+      setPaymentProof(null);
     } catch (error) { setBookingError(error instanceof Error ? error.message : "Payment confirmation is still processing. Do not pay again."); }
     finally { setBookingLoading(false); }
   }
@@ -257,18 +260,24 @@ export default function SwitchArenaTables() {
     } catch (error) { setBookingError(error instanceof Error ? error.message : "Could not start table payment."); }
     finally { setBookingLoading(false); }
   }
-  async function downloadTicket() {
-    if (!bookingRef) return;
+  async function downloadTicket(ticketRef?: string) {
+    const ref = ticketRef || paidTicket?.bookingRef || bookingRef;
+    if (!ref) return;
     const token = localStorage.getItem("token");
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/switch-arena/bookings/${encodeURIComponent(bookingRef)}/ticket`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/switch-arena/bookings/${encodeURIComponent(ref)}/ticket`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!response.ok) { setBookingError("Ticket download failed. Please refresh and try again."); return; }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `switch-arena-${bookingRef}-ticket.pdf`; anchor.click();
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `switch-arena-${ref}-ticket.pdf`; anchor.click();
     URL.revokeObjectURL(url);
   }
   function remove() {
     setSelectedId(null); setSeats([]); setExtra(0); setDrink(""); setFood(defaultFood); setBookingRef(null); setBookingError("");
+  }
+  function startAnotherTable() {
+    setSelectedId(null); setSeats([]); setExtra(0); setDrink(""); setFood(defaultFood);
+    setBookingRef(null); setBookingHoldExpiresAt(null); setPaidTicket(null); setPaymentProof(null); setBookingError(""); setReview(false);
+    document.getElementById("switch-tables")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   return <main className={styles.page}>
@@ -360,9 +369,10 @@ export default function SwitchArenaTables() {
           <div className={styles.selectedCard}><TableDrawing table={selected} selected /><div><small>{zones.find((z) => z.id === selected.zone)?.name}</small><strong>{selected.id}</strong><span>{selected.label}</span></div>
             <button type="button" aria-label="Remove table" onClick={remove}><X size={16} /></button></div>
           <div className={styles.packageSummary}><strong>{money(selected.price)} table package includes</strong><span>One drink option and one food choice</span><span>Fruit salad &amp; peanut fry on the house</span></div>
-          <div className={styles.seats}><strong>Preferred seats</strong><small>Tap to adjust. The table is booked as a unit.</small>
+          <p className={styles.multiBookingNote}>Booking another table for a friend? Reserve and pay for each table separately. Each table gets its own QR ticket.</p>
+          <div className={styles.seats}><div className={styles.seatsHeading}><strong>Preferred seats</strong><button type="button" className={styles.clearSeats} disabled={seats.length === 0} onClick={() => setSeats([])}>Clear selection</button></div><small>{seats.length ? "Tap a seat to add or remove it. The table is booked as a unit." : "No seat preference · all seats remain available to your group."}</small>
             <div>{allSeats(selected.capacity).map((n) => <button type="button" key={n} aria-label={`Seat ${n}`} aria-pressed={seats.includes(n)}
-              disabled={seats.length === 1 && seats.includes(n)} onClick={() => setSeats((s) => s.includes(n) ? s.filter((v) => v !== n) : [...s, n].sort((a, b) => a - b))}>{n}</button>)}</div>
+              onClick={() => setSeats((s) => s.includes(n) ? s.filter((v) => v !== n) : [...s, n].sort((a, b) => a - b))}>{n}</button>)}</div>
           </div>
           <fieldset className={styles.packageChoice}><legend>Choose one drink package</legend><small>Pick the included bottle option for your {money(selected.price)} table</small>
             <div>{drinkOptions.map((option) => <label key={option} className={drink === option ? styles.choiceActive : ""}><input type="radio" name="switch-drinks" value={option} checked={drink === option} onChange={() => setDrink(option)} /><span>{option}</span></label>)}</div>
@@ -376,6 +386,7 @@ export default function SwitchArenaTables() {
           <div className={styles.cost}><div><span>Table package</span><strong>{money(selected.price)}</strong></div><div><span>Extra guests x {extra}</span><strong>{money(extra * 1500)}</strong></div><div className={styles.total}><span>Total preview</span><strong>{money(selected.price + extra * 1500)}</strong></div></div>
           <button type="button" className={styles.primary} onClick={() => { setReview(true); setBookingRef(null); setBookingError(""); }}>Review reservation <Check size={17} /></button>
         </> : <div className={styles.empty}><Armchair size={30} /><strong>No table selected</strong><span>Tap a table on the plan or choose one from the list.</span></div>}
+        {confirmedTickets.length > 0 && <div className={styles.bookedTickets}><strong>Booked tables</strong>{confirmedTickets.map((ticket) => <div key={ticket.bookingRef}><span>{ticket.ticketType} · {ticket.bookingRef}</span><button type="button" onClick={() => void downloadTicket(ticket.bookingRef)}>Download ticket</button></div>)}</div>}
         <p className={styles.notice}><Users size={16} /> Table reservations are strictly for booking customers. No walk-ins.</p>
         <p className={styles.hint}>All package selections and table availability are subject to organiser confirmation.</p>
       </aside>
@@ -389,7 +400,7 @@ export default function SwitchArenaTables() {
         <div className={styles.selectedCard}><TableDrawing table={selected} selected /><div><strong>{selected.id}</strong><span>{selected.label}</span><small>{zones.find((z) => z.id === selected.zone)?.name}</small></div></div>
         <div className={styles.reviewDetails}><p><span>Preferred seats</span><strong>{seats.join(", ") || "No preference"}</strong></p><p><span>Included drinks</span><strong>{drink}</strong></p><p><span>Food choice</span><strong>{foodChoices.find((option) => option.id === food)?.label}</strong></p><p><span>On the house</span><strong>Fruit salad &amp; peanut fry</strong></p></div>
         <div className={styles.cost}><div><span>Table package</span><strong>{money(selected.price)}</strong></div>{selected.capacity !== 2 && <div><span>Extra guests x {extra}</span><strong>{money(extra * 1500)}</strong></div>}<div className={styles.total}><span>Package total</span><strong>{money(selected.price + (selected.capacity === 2 ? 0 : extra * 1500))}</strong></div></div>
-        {paidTicket ? <div className={styles.bookingSuccess}><Check size={19} /><div><strong>Payment confirmed · ticket ready</strong><span>{paidTicket.ticketType} · Thursday, 31 December 2026 · Ref {paidTicket.bookingRef}</span><img src={paidTicket.qrCode} alt="QR code for Switch Arena table ticket" width={220} height={220} style={{ display: "block", margin: "16px auto", borderRadius: 12 }} /><button type="button" className={styles.primary} onClick={downloadTicket}>Download table ticket</button></div></div> : paymentProof ? <div className={styles.bookingSuccess}><Check size={19} /><div><strong>Payment received · preparing your ticket</strong><span>Please retry verification if the ticket does not appear. Do not make another payment.</span><button type="button" className={styles.primary} disabled={bookingLoading} onClick={() => { const token = localStorage.getItem("token"); if (token) void verifySwitchPayment(paymentProof, token); }}>{bookingLoading ? "Checking payment…" : "Retry payment verification"}</button></div></div> : bookingRef && !bookingError ? <div className={styles.bookingSuccess}><Check size={19} /><div><strong>Payment checkout is open</strong><span>Complete Razorpay payment to generate your QR ticket. Reference {bookingRef}.</span>{holdSecondsLeft !== null && <span>{holdSecondsLeft > 0 ? `Table held for ${Math.floor(holdSecondsLeft / 60)}:${String(holdSecondsLeft % 60).padStart(2, "0")}.` : "The 5-minute table hold has ended. Check availability before starting again."}</span>}</div></div>
+        {paidTicket ? <div className={styles.bookingSuccess}><Check size={19} /><div><strong>Payment confirmed · ticket ready</strong><span>{paidTicket.ticketType} · Thursday, 31 December 2026 · Ref {paidTicket.bookingRef}</span><img src={paidTicket.qrCode} alt="QR code for Switch Arena table ticket" width={220} height={220} style={{ display: "block", margin: "16px auto", borderRadius: 12 }} /><button type="button" className={styles.primary} onClick={() => void downloadTicket(paidTicket.bookingRef)}>Download table ticket</button><button type="button" className={styles.secondaryAction} onClick={startAnotherTable}>Book another table <ChevronRight size={16} /></button></div></div> : paymentProof ? <div className={styles.bookingSuccess}><Check size={19} /><div><strong>Payment received · preparing your ticket</strong><span>Please retry verification if the ticket does not appear. Do not make another payment.</span><button type="button" className={styles.primary} disabled={bookingLoading} onClick={() => { const token = localStorage.getItem("token"); if (token) void verifySwitchPayment(paymentProof, token); }}>{bookingLoading ? "Checking payment…" : "Retry payment verification"}</button></div></div> : bookingRef && !bookingError ? <div className={styles.bookingSuccess}><Check size={19} /><div><strong>Payment checkout is open</strong><span>Complete Razorpay payment to generate your QR ticket. Reference {bookingRef}.</span>{holdSecondsLeft !== null && <span>{holdSecondsLeft > 0 ? `Table held for ${Math.floor(holdSecondsLeft / 60)}:${String(holdSecondsLeft % 60).padStart(2, "0")}.` : "The 5-minute table hold has ended. Check availability before starting again."}</span>}</div></div>
           : bookingRef && bookingError ? <div><p className={styles.bookingError} role="alert">{bookingError === "Payment window closed." ? (holdSecondsLeft === 0 ? "Your 5-minute table hold has ended. Check availability and start checkout again." : `Payment window closed. Your table is held for ${Math.floor((holdSecondsLeft ?? 300) / 60)}:${String((holdSecondsLeft ?? 300) % 60).padStart(2, "0")} more.`) : bookingError}</p><button type="button" className={styles.primary} disabled={bookingLoading} onClick={submitBooking}>{bookingLoading ? "Reopening checkout…" : holdSecondsLeft === 0 ? "Check availability & try again" : "Retry payment"} <ChevronRight size={17} /></button></div>
           : loading ? <p className={styles.hint}>Checking sign-in.</p>
           : !isAuthenticated ? <><p className={styles.hint}>Sign in to continue. Your table and package choices will be saved and restored here.</p><button type="button" className={styles.primary} onClick={login}><LogIn size={17} /> Sign in to continue</button></>
