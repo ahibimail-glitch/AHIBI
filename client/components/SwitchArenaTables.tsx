@@ -106,6 +106,7 @@ export default function SwitchArenaTables() {
   const [assetSources, setAssetSources] = useState<Record<string, string>>({});
   const selected = tables.find((t) => t.id === selectedId);
   const visible = tables.filter((t) => t.zone === zone);
+  const visibleCapacityCounts = [2, 4, 6, 8, 10].map((capacity) => ({ capacity, count: visible.filter((table) => table.capacity === capacity).length })).filter((entry) => entry.count > 0);
   const host = guides.find((g) => g.id === guide)!;
   const drinkOptions = selected ? drinksByCapacity[selected.capacity] : [];
 
@@ -238,13 +239,14 @@ export default function SwitchArenaTables() {
           {z.id === "vip" ? <Crown size={18} /> : <Armchair size={18} />}<span>{z.name}<small>{z.detail}</small></span>
         </button>)}</div>
         <div className={styles.mapPanel}>
-          <div className={styles.mapHeader}><div><strong>{zones.find((z) => z.id === zone)?.name}</strong><small>{visible.length} tables shown · all availability subject to confirmation</small></div>
+          <div className={styles.mapHeader}><div><strong>{zones.find((z) => z.id === zone)?.name}</strong><small>{visible.length} tables in this zone · exact organiser count</small></div>
             {mode === "map" && <div className={styles.zoom}>
               <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(Math.max(1, zoom - .25))}><ZoomOut size={16} /></button>
               <span>{Math.round(zoom * 100)}%</span>
               <button type="button" aria-label="Zoom in" disabled={zoom >= 2} onClick={() => setZoom(Math.min(2, zoom + .25))}><ZoomIn size={16} /></button>
             </div>}
           </div>
+          <div className={styles.countBreakdown} aria-label="Table count by seating capacity">{visibleCapacityCounts.map(({ capacity, count }) => <span key={capacity}><b>{capacity} seats</b><strong>× {count}</strong></span>)}</div>
           {mode === "map" ? <>
             <div className={styles.mapScroll} key={zone}>
               <div className={styles.floorImage} style={{ width: `max(${zoom * 630}px, ${zoom * 100}%)` }}>
