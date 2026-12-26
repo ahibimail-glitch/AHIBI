@@ -127,7 +127,7 @@ export default function SwitchArenaTables() {
   }, []);
   useEffect(() => {
     let active = true;
-    const keys = [...galleryImages.map((image) => image.key), "switch-logo.webp"];
+    const keys = [...galleryImages.map((image) => image.key), "switch-logo.webp", "switch-nye-poster.webp"];
     Promise.all(keys.map(async (key) => {
       const response = await fetch(`/switch-arena-assets/${key}.b64`);
       if (!response.ok) throw new Error(`Could not load ${key}`);
@@ -170,15 +170,20 @@ export default function SwitchArenaTables() {
 
   return <main className={styles.page}>
     <header className={styles.header}>
-      <div className={styles.brand}>{assetSources["switch-logo.webp"] ? <Image src={assetSources["switch-logo.webp"]} alt="Switch Arena - feel the shift" width={145} height={90} unoptimized priority /> : <span className={styles.brandFallback}>SWITCH <b>ARENA</b></span>}</div>
+      <div className={styles.brand}>
+        <a className={styles.ahibiBrand} href="/" aria-label="Ahibi home"><Image src="/images/Logo.png" alt="Ahibi" width={150} height={54} priority /></a>
+        <span className={styles.brandDivider} aria-hidden="true" />
+        <div className={styles.switchBrand}>{assetSources["switch-logo.webp"] ? <Image src={assetSources["switch-logo.webp"]} alt="Switch Arena" width={92} height={60} unoptimized priority /> : <span className={styles.brandFallback}>SWITCH <b>ARENA</b></span>}</div>
+      </div>
       <div className={styles.preview}><i /> Private review preview</div>
     </header>
     <section className={styles.hero}>
       <div className={styles.confetti} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
       <div className={styles.heroInner}>
-        <div><p className={styles.eyebrow}>SWITCH ARENA � TABLE EXPERIENCE</p>
+        <div><p className={styles.eyebrow}>SWITCH ARENA · NEW YEAR’S EVE</p>
           <h1>Make it a night to remember.</h1>
-          <p>Choose your table, select the package and food, then review your reservation.</p>
+          <p>Celebrate 31 December with The Afterparty Band. Doors open for a table-only night at Old Hill Star Cinema, Dimapur.</p>
+          <div className={styles.eventFacts}><span><b>7 PM</b> show starts</span><span><b>1 AM</b> venue closes</span><span><b>No walk-ins</b> advance table booking</span></div>
           <a href="#switch-tables" className={styles.heroCta}>Choose your table <ChevronRight size={17} /></a>
         </div>
         <div className={styles.host}>
@@ -187,6 +192,10 @@ export default function SwitchArenaTables() {
             <div className={styles.guideTabs} aria-label="Choose a guide">{guides.map((g) => <button type="button" key={g.id} aria-pressed={guide === g.id} onClick={() => setGuide(g.id)}>{g.role}</button>)}</div>
           </div>
         </div>
+      </div>
+      <div className={styles.eventCard}>
+        <div className={styles.eventPoster}>{assetSources["switch-nye-poster.webp"] && <Image src={assetSources["switch-nye-poster.webp"]} alt="Switch Music Arena presents The Afterparty Band, New Year’s Eve 31st Night" fill unoptimized sizes="(max-width: 700px) 35vw, 210px" />}</div>
+        <div className={styles.eventCopy}><p className={styles.eyebrow}>THURSDAY · 31 DECEMBER 2026</p><h2>The Afterparty Band</h2><p>New Year’s Eve · 31st Night</p><div className={styles.eventVenue}><strong>Old Hill Star Cinema</strong><span>Dimapur</span></div><a href="#switch-tables">Book a table on Ahibi <ChevronRight size={16} /></a></div>
       </div>
       <div className={styles.perks}><span>Included with every table</span><b>Fruit salad</b><i /> <b>Peanut fry</b><em>On the house</em></div>
     </section>
@@ -247,13 +256,13 @@ export default function SwitchArenaTables() {
             <div>{allSeats(selected.capacity).map((n) => <button type="button" key={n} aria-label={`Seat ${n}`} aria-pressed={seats.includes(n)}
               disabled={seats.length === 1 && seats.includes(n)} onClick={() => setSeats((s) => s.includes(n) ? s.filter((v) => v !== n) : [...s, n].sort((a, b) => a - b))}>{n}</button>)}</div>
           </div>
-          <fieldset className={styles.packageChoice}><legend>Choose your drinks</legend><small>Included in the {money(selected.price)} table package</small>
+          <fieldset className={styles.packageChoice}><legend>Choose one drink package</legend><small>Pick the included bottle option for your {money(selected.price)} table</small>
             <div>{drinkOptions.map((option) => <label key={option} className={drink === option ? styles.choiceActive : ""}><input type="radio" name="switch-drinks" value={option} checked={drink === option} onChange={() => setDrink(option)} /><span>{option}</span></label>)}</div>
           </fieldset>
-          <fieldset className={styles.packageChoice}><legend>Choose one food item</legend><small>Pick one option for your table</small>
+          <fieldset className={styles.packageChoice}><legend>Choose one food item</legend><small>Included in your table package</small>
             <div className={styles.foodOptions}>{foodChoices.map((option) => <label key={option.id} className={food === option.id ? styles.choiceActive : ""}><input type="radio" name="switch-food" value={option.id} checked={food === option.id} onChange={() => setFood(option.id)} /><span>{option.label}<small>{option.type}</small></span></label>)}</div>
           </fieldset>
-          <div className={styles.included}><Check size={16} /><span><strong>On the house</strong>Fruit salad &amp; peanut fry</span></div>
+          <div className={styles.included}><Check size={16} /><span><strong>Also included · on the house</strong>Fruit salad &amp; peanut fry</span></div>
           <div className={styles.extra}><div><strong>Extra guests</strong><small>{money(1500)} each, subject to availability</small></div>
             <div className={styles.stepper}><button type="button" disabled={extra === 0} onClick={() => setExtra(extra - 1)} aria-label="Remove extra guest"><Minus size={15} /></button>
               <span aria-live="polite">{extra}</span><button type="button" disabled={extra >= 10} onClick={() => setExtra(extra + 1)} aria-label="Add extra guest"><Plus size={15} /></button></div></div>
