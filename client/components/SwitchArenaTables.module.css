@@ -59,6 +59,9 @@
 .zones small, .mapHeader small, .selectedCard small, .extra small, .seats small, .list small { display: block; color: var(--muted); font-size: 11px; line-height: 1.4; font-weight: 400; margin-top: 3px; }
 .mapPanel, .summary { border: 1px solid var(--line); border-radius: 19px; background: white; box-shadow: 0 8px 28px #4d35500c; }
 .mapPanel { padding: clamp(10px, 1.6vw, 20px); }.mapHeader { margin-bottom: 12px; }.mapHeader strong { font-size: 19px; }
+.countBreakdown { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.countBreakdown span { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid #e7deed; border-radius: 9px; background: #fcf9ff; color: var(--muted); font-size: 11px; line-height: 1; }
+.countBreakdown span strong { color: var(--deep); font-size: 12px; }
 .zoom button, .stepper button { display: grid; place-items: center; padding: 6px; color: var(--deep); }
 .zoom span, .stepper span { font-size: 12px; font-weight: 700; min-width: 32px; text-align: center; }
 .mapScroll { overflow: auto; border-radius: 13px; background: #dfc3a2; border: 1px solid #d3b898; scrollbar-color: #a98bb7 #f2e8ef; }
@@ -138,7 +141,7 @@
   .gallerySection { padding-top: 24px; }.galleryTrack { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }.galleryTile { aspect-ratio: 1.28; border-radius: 10px; }.galleryHeading h2 { font-size: 25px; }
   .priceGuide { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; padding: 10px; }.priceGuide > div { grid-column: 1 / -1; padding-bottom: 7px; }.priceGuide > span { border: 1px solid var(--line); border-radius: 8px; padding: 8px 3px; }
   .perks { justify-content: flex-start; gap: 8px; font-size: 11px; }.perks em { margin-left: auto; }
-  .pin { width: 11.5%; }.pin span { font-size: 8px; }.pin small { font-size: 7px; }
+  .pin { width: 10.5%; }.pin span { font-size: 8px; }.pin small { font-size: 7px; }
   .foodOptions { grid-template-columns: 1fr 1fr; }
   .lightbox { gap: 6px; padding-inline: 8px; }.lightboxImage { width: calc(100vw - 100px); height: 70vh; }.galleryArrow { width: 36px; height: 36px; }
 }
