@@ -13,6 +13,7 @@ function sameSecret(provided, expected) {
   const right = Buffer.from(String(expected || ''), 'utf8');
   return left.length === right.length && left.length > 0 && crypto.timingSafeEqual(left, right);
 }
+const holdWindowMs = 15 * 60 * 1000;
 const prices = { 2: 10000, 4: 15000, 6: 18000, 8: 20000, 10: 25000 };
 const drinks = {
   2: ['Jameson bottle', 'Absolut bottle', 'Baileys bottle'],
@@ -99,7 +100,7 @@ exports.createBooking = async (req, res) => {
     const seats = Array.isArray(body.preferredSeats) ? [...new Set(body.preferredSeats.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= table.capacity))].sort((a,b) => a-b) : [];
     const extraGuests = table.capacity === 2 ? 0 : Math.max(0, Math.min(10, Number.parseInt(body.extraGuests, 10) || 0));
     const now = new Date();
-    const occupied = await SwitchArenaBooking.findOne({ tableId, $or: [{ status: 'confirmed' }, { status: 'pending_confirmation', createdAt: { $gte: new Date(now.getTime() - 15 * 60 * 1000) } }] }).lean();
+    const occupied = await SwitchArenaBooking.findOne({ tableId, $or: [{ status: 'confirmed' }, { status: 'pending_confirmation', createdAt: { $gte: new Date(now.getTime() - holdWindowMs) } }] }).lean();
     if (occupied) {
       const sameCheckout = String(occupied.user) === String(req.user._id) && occupied.paymentStatus === 'pending' &&
         occupied.customerName === customerName && occupied.phone === phone && occupied.drink === body.drink &&
@@ -108,7 +109,7 @@ exports.createBooking = async (req, res) => {
       if (sameCheckout && occupied.razorpayOrderId) {
         const existingOrder = await razorpay.orders.fetch(occupied.razorpayOrderId);
         if (existingOrder.status === 'created') {
-          return res.status(200).json({ success: true, data: { bookingRef: occupied.bookingRef, status: occupied.status, orderId: existingOrder.id, amount: existingOrder.amount, currency: existingOrder.currency, key: process.env.RAZORPAY_KEY_ID, name: 'Switch Arena', description: 'Table for ' + table.capacity + ' · New Year’s Eve', prefill: { name: occupied.customerName, contact: occupied.phone } } });
+          return res.status(200).json({ success: true, data: { bookingRef: occupied.bookingRef, status: occupied.status, orderId: existingOrder.id, amount: existingOrder.amount, currency: existingOrder.currency, key: process.env.RAZORPAY_KEY_ID, name: 'Switch Arena', description: 'Table for ' + table.capacity + ' · New Year’s Eve', prefill: { name: occupied.customerName, contact: occupied.phone }, holdExpiresAt: new Date(new Date(occupied.createdAt).getTime() + holdWindowMs).toISOString() } });
         }
       }
       return res.status(409).json({ success: false, message: 'This table is currently reserved or being checked out. Please select another table.' });
@@ -124,7 +125,7 @@ exports.createBooking = async (req, res) => {
       drink: body.drink, food, preferredSeats: seats, status: 'pending_confirmation',
       paymentStatus: 'pending', razorpayOrderId: order.id, scannerEvent: event._id,
     });
-    return res.status(201).json({ success: true, data: { bookingRef, status: booking.status, orderId: order.id, amount: order.amount, currency: order.currency, key: process.env.RAZORPAY_KEY_ID, name: 'Switch Arena', description: 'Table for ' + table.capacity + ' · New Year’s Eve', prefill: { name: customerName, contact: phone } } });
+    return res.status(201).json({ success: true, data: { bookingRef, status: booking.status, orderId: order.id, amount: order.amount, currency: order.currency, key: process.env.RAZORPAY_KEY_ID, name: 'Switch Arena', description: 'Table for ' + table.capacity + ' · New Year’s Eve', prefill: { name: customerName, contact: phone }, holdExpiresAt: new Date(new Date(booking.createdAt).getTime() + holdWindowMs).toISOString() } });
   } catch (error) {
     const razorpayError = error?.error || {};
     console.error('[Switch Arena] create payment order failed:', razorpayError.description || error?.message || razorpayError.code || 'unknown Razorpay error', { code: razorpayError.code, field: razorpayError.field, statusCode: error?.statusCode });
