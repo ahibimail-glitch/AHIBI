@@ -37,25 +37,41 @@ exports.dashboard = async (_req, res) => {
 
     let ticketsSold = 0;
     let checkedIn = 0;
+    let campingPasses = 0;
+    let tentPeople = 0;
+    let tentRevenue = 0;
     const dayCounts = {};
     const bookings = paid.map((booking) => {
       const activeTickets = (booking.tickets || []).filter((ticket) => ticket.status === 'active');
-      ticketsSold += activeTickets.length;
-      checkedIn += activeTickets.filter((ticket) => (ticket.checkIns || []).length > 0).length;
-      activeTickets.forEach((ticket) => {
+      const entryTickets = activeTickets.filter((ticket) => ticket.type === 'entry');
+      const campingTickets = activeTickets.filter((ticket) => ticket.type === 'camping');
+      ticketsSold += entryTickets.length;
+      checkedIn += entryTickets.filter((ticket) => (ticket.checkIns || []).length > 0).length;
+      campingPasses += campingTickets.length;
+      entryTickets.forEach((ticket) => {
         (ticket.validDays || []).forEach((day) => { dayCounts[day] = (dayCounts[day] || 0) + 1; });
       });
+      const campingType = booking.camping?.type || 'none';
+      const campingPeople = Number(booking.camping?.people || 0);
+      const isTentBooking = campingType === 'tent' && campingPeople > 0;
+      if (isTentBooking) {
+        tentPeople += campingPeople;
+        tentRevenue += Number(booking.camping?.amount || 0);
+      }
       return {
         orderId: booking.orderId,
         customer: booking.contact?.name || '—',
         entryPeople: Number(booking.entry?.people || 0),
         entryDays: booking.entry?.days || [],
-        campingPeople: Number(booking.camping?.people || 0),
-        campingType: booking.camping?.type || 'none',
+        campingPeople,
+        campingType,
         campingDays: booking.camping?.days || [],
+        campingAmount: Number(booking.camping?.amount || 0),
+        isTentBooking,
         amount: Number(booking.amount || 0),
-        ticketCount: activeTickets.length,
-        checkedInCount: activeTickets.filter((ticket) => (ticket.checkIns || []).length > 0).length,
+        ticketCount: entryTickets.length,
+        campingPassCount: campingTickets.length,
+        checkedInCount: entryTickets.filter((ticket) => (ticket.checkIns || []).length > 0).length,
         createdAt: booking.createdAt,
       };
     });
@@ -67,6 +83,9 @@ exports.dashboard = async (_req, res) => {
         revenue: paid.reduce((sum, booking) => sum + Number(booking.amount || 0), 0),
         ticketsSold,
         checkedIn,
+        campingPasses,
+        tentPeople,
+        tentRevenue,
         perDay: Object.entries(dayCounts).sort(([a], [b]) => a.localeCompare(b)).map(([day, count]) => ({ day, count })),
         bookings,
       },

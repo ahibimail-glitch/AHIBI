@@ -112,14 +112,15 @@ export default function EuphoriaManagement() {
           <Stat label="Revenue (live)" value={`₹${stats.revenue?.toLocaleString("en-IN")}`} />
           <Stat label="Bookings" value={stats.bookings} />
           <Stat label="Entry people" value={stats.entryPeople} />
-          <Stat label="Camping" value={`${stats.camping?.booked}/${stats.camping?.capacity}`} />
+          <Stat label="Tent reservations · people" value={stats.tentPeople || 0} />
+          <Stat label="Tent reservation revenue" value={`₹${Number(stats.tentRevenue || 0).toLocaleString("en-IN")}`} />
         </div>
       )}
       {stats?.expectedAttendancePerDay && (
         <div className="mt-3 text-sm text-gray-500">
           Expected entry per day:{" "}
           {Object.entries(stats.expectedAttendancePerDay).map(([d, n]) => `${d}: ${n}`).join("  ·  ")}
-          {stats.testRevenue ? `   ·   (test revenue ₹${stats.testRevenue})` : ""}
+
         </div>
       )}
 
@@ -172,14 +173,14 @@ export default function EuphoriaManagement() {
         </div>
       )}
 
-      <h2 className="text-lg font-semibold mt-10 mb-3 text-gray-900">Recent bookings</h2>
+      <h2 className="text-lg font-semibold mt-10 mb-3 text-gray-900">Paid and confirmed bookings</h2>
       <div className="overflow-x-auto rounded-xl border border-gray-200">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-gray-500">
             <tr>
               <th className="text-left p-2">Name</th>
               <th className="text-left p-2">Entry</th>
-              <th className="text-left p-2">Camping</th>
+              <th className="text-left p-2">Tent reservation</th>
               <th className="text-right p-2">₹</th>
               <th className="text-left p-2">Status</th>
               <th className="text-left p-2">When</th>
@@ -190,14 +191,14 @@ export default function EuphoriaManagement() {
               <tr key={b.orderId} className="border-t border-gray-100">
                 <td className="p-2 text-gray-900">{b.contact?.name}<div className="text-gray-400 text-xs">{b.contact?.email}</div></td>
                 <td className="p-2 text-gray-700">{b.entry?.people ? `${b.entry.people}p · ${b.entry.days?.length}d` : "—"}</td>
-                <td className="p-2 text-gray-700">{b.camping?.people ? `${b.camping.people}p · ${b.camping.type}` : "—"}</td>
-                <td className="p-2 text-right text-gray-900">{b.amount}{b.test ? " (test)" : ""}</td>
-                <td className="p-2 text-gray-700">{b.status}</td>
+                <td className="p-2 text-gray-700">{b.camping?.type === "tent" && b.camping?.people > 0 ? <><span className="inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">TENT BOOKING</span><div className="mt-1">{b.camping.people} people · {b.camping.days?.length || 0} nights</div><div className="text-xs text-gray-500">₹{Number(b.camping.amount || 0).toLocaleString("en-IN")}</div></> : b.camping?.people ? `${b.camping.people}p · ${b.camping.type}` : "—"}</td>
+                <td className="p-2 text-right text-gray-900">₹{Number(b.amount || 0).toLocaleString("en-IN")}</td>
+                <td className="p-2 text-gray-700">Paid · confirmed</td>
                 <td className="p-2 text-gray-400">{new Date(b.createdAt).toLocaleString("en-IN")}</td>
               </tr>
             ))}
             {bookings.length === 0 && (
-              <tr><td colSpan={6} className="p-4 text-center text-gray-400">No bookings yet.</td></tr>
+              <tr><td colSpan={6} className="p-4 text-center text-gray-400">No paid and confirmed bookings.</td></tr>
             )}
           </tbody>
         </table>
