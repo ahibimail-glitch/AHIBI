@@ -13,7 +13,7 @@ function sameSecret(provided, expected) {
   const right = Buffer.from(String(expected || ''), 'utf8');
   return left.length === right.length && left.length > 0 && crypto.timingSafeEqual(left, right);
 }
-const holdWindowMs = 15 * 60 * 1000;
+const holdWindowMs = 5 * 60 * 1000;
 const prices = { 2: 10000, 4: 15000, 6: 18000, 8: 20000, 10: 25000 };
 const drinks = {
   2: ['Jameson bottle', 'Absolut bottle', 'Baileys bottle'],
