@@ -165,7 +165,7 @@
 .eventCopy > a { display: inline-flex; align-items: center; gap: 4px; margin-top: 15px; color: var(--deep); font-size: 13px; font-weight: 800; text-decoration: none; }.eventCopy > a:hover { gap: 8px; }
 @media(max-width: 560px) {
  .header { padding: 10px 14px; }.brand { gap: 5px; height: 42px; }.ahiBiBrand img { width: 104px; height: 36px; }
- .ahibiBrand img { width: 105px; height: 36px; }.brandDivider { height: 25px; margin: 0 2px; }.switchBrand { width: 59px; height: 36px; }.switchBrand img { width: 58px; height: 36px; }
+ .ahibiBrand img { width: 105px; height: 36px; }.brandDivider { height: 25px; margin: 0 2px; }.switchBrand { width: 74px; height: 42px; overflow: hidden; position: relative; flex: 0 0 auto; }.switchBrand img { width: 78px; height: 117px; max-width: none; object-fit: fill; transform: translate(-2px, -37px); }
  .preview { padding: 6px 8px; font-size: 9px; }
  .eventFacts { gap: 5px; }.eventFacts span { font-size: 10px; padding: 6px 8px; }
  .eventCard { grid-template-columns: 104px minmax(0,1fr); gap: 12px; width: calc(100% - 24px); margin-bottom: 14px; padding: 8px 10px 8px 8px; border-radius: 14px; }
