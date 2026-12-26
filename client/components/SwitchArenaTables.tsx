@@ -85,7 +85,7 @@ function position(index: number, zone: Zone) {
 
 export default function SwitchArenaTables() {
   const router = useRouter();
-  const { isAuthenticated, loading } = useAuth({ redirectPath: null });
+  const { user, isAuthenticated, loading } = useAuth({ redirectPath: null });
   const [zone, setZone] = useState<Zone>("main");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [seats, setSeats] = useState<number[]>([]);
@@ -97,7 +97,11 @@ export default function SwitchArenaTables() {
   const [zoom, setZoom] = useState(1);
   const [ready, setReady] = useState(false);
   const [review, setReview] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
+  const [bookingRef, setBookingRef] = useState<string | null>(null);
+  const [bookingLoading, setBookingLoading] = useState(false);
+  const [bookingError, setBookingError] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [phone, setPhone] = useState("");
   const [galleryImage, setGalleryImage] = useState<number | null>(null);
   const [assetSources, setAssetSources] = useState<Record<string, string>>({});
   const selected = tables.find((t) => t.id === selectedId);
@@ -116,7 +120,7 @@ export default function SwitchArenaTables() {
           setZone(table.zone);
           const valid = Array.isArray(saved.seats) ? allSeats(table.capacity).filter((n) => saved.seats?.includes(n)) : [];
           setSeats(valid.length ? valid : allSeats(table.capacity));
-          setExtra(Number.isInteger(saved.extra) ? Math.max(0, Math.min(10, saved.extra!)) : 0);
+          setExtra(table.capacity === 2 ? 0 : (Number.isInteger(saved.extra) ? Math.max(0, Math.min(10, saved.extra!)) : 0));
           setDrink(typeof saved.drink === "string" && drinksByCapacity[table.capacity].includes(saved.drink) ? saved.drink : drinksByCapacity[table.capacity][0]);
           setFood(foodChoices.some((option) => option.id === saved.food) ? saved.food! : defaultFood);
           if (new URLSearchParams(window.location.search).get("resume") === "1") setReview(true);
@@ -127,7 +131,7 @@ export default function SwitchArenaTables() {
   }, []);
   useEffect(() => {
     let active = true;
-    const keys = [...galleryImages.map((image) => image.key), "switch-logo.webp", "switch-nye-poster.webp"];
+    const keys = [...galleryImages.map((image) => image.key), "switch-nye-poster.webp", "switch-performer-poster.webp"];
     Promise.all(keys.map(async (key) => {
       const response = await fetch(`/switch-arena-assets/${key}.b64`);
       if (!response.ok) throw new Error(`Could not load ${key}`);
@@ -138,6 +142,11 @@ export default function SwitchArenaTables() {
     }).catch(() => { /* Keep the layout art and text brand available if photos fail to load. */ });
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    if (!user) return;
+    setCustomerName((current) => current || user.name || "");
+    setPhone((current) => current || user.phone || "");
+  }, [user]);
   useEffect(() => {
     if (!ready) return;
     try {
@@ -158,24 +167,36 @@ export default function SwitchArenaTables() {
 
   function choose(table: Table) {
     if (table.id === selectedId) return;
-    setSelectedId(table.id); setSeats(allSeats(table.capacity)); setExtra(0); setDrink(drinksByCapacity[table.capacity][0]); setFood(defaultFood); setConfirmed(false);
+    setSelectedId(table.id); setSeats(allSeats(table.capacity)); setExtra(0); setDrink(drinksByCapacity[table.capacity][0]); setFood(defaultFood); setBookingRef(null); setBookingError("");
   }
   function login() {
     try { sessionStorage.setItem(storageKey, JSON.stringify({ id: selectedId, seats, extra, drink, food } satisfies SavedSelection)); } catch { return; }
     router.push("/auth?redirect=" + encodeURIComponent("/switch-arena-tables?resume=1"));
   }
+  async function submitBooking() {
+    if (!selected || !customerName.trim() || !phone.trim()) { setBookingError("Enter the booking name and phone number to continue."); return; }
+    setBookingLoading(true); setBookingError("");
+    try {
+      const token = localStorage.getItem("token");
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/switch-arena/bookings`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ tableId: selected.id, customerName: customerName.trim(), phone: phone.trim(), drink, food, preferredSeats: seats, extraGuests: selected.capacity === 2 ? 0 : extra }) });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || "Could not submit your table request.");
+      setBookingRef(result.data.bookingRef);
+    } catch (error) { setBookingError(error instanceof Error ? error.message : "Could not submit your table request."); }
+    finally { setBookingLoading(false); }
+  }
   function remove() {
-    setSelectedId(null); setSeats([]); setExtra(0); setDrink(""); setFood(defaultFood); setConfirmed(false);
+    setSelectedId(null); setSeats([]); setExtra(0); setDrink(""); setFood(defaultFood); setBookingRef(null); setBookingError("");
   }
 
   return <main className={styles.page}>
     <header className={styles.header}>
       <div className={styles.brand}>
-        <a className={styles.ahibiBrand} href="/" aria-label="Ahibi home"><Image src="/images/Logo.png" alt="Ahibi" width={150} height={54} priority /></a>
+        <a className={styles.ahibiBrand} href="/" aria-label="Ahibi home"><Image src="/images/LogoB.png" alt="Ahibi" width={180} height={54} priority /></a>
         <span className={styles.brandDivider} aria-hidden="true" />
-        <div className={styles.switchBrand}>{assetSources["switch-logo.webp"] ? <Image src={assetSources["switch-logo.webp"]} alt="Switch Arena" width={92} height={60} unoptimized priority /> : <span className={styles.brandFallback}>SWITCH <b>ARENA</b></span>}</div>
+        <div className={styles.switchBrand}><Image src="/switch-arena/switch-logo.webp" alt="Switch Music Arena" width={126} height={74} unoptimized priority /></div>
       </div>
-      <div className={styles.preview}><i /> Private review preview</div>
+      <div className={styles.preview}><i /> Tables by reservation</div>
     </header>
     <section className={styles.hero}>
       <div className={styles.confetti} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
@@ -193,10 +214,11 @@ export default function SwitchArenaTables() {
           </div>
         </div>
       </div>
-      <div className={styles.eventCard}>
-        <div className={styles.eventPoster}>{assetSources["switch-nye-poster.webp"] && <Image src={assetSources["switch-nye-poster.webp"]} alt="Switch Music Arena presents The Afterparty Band, New Year’s Eve 31st Night" fill unoptimized sizes="(max-width: 700px) 35vw, 210px" />}</div>
-        <div className={styles.eventCopy}><p className={styles.eyebrow}>THURSDAY · 31 DECEMBER 2026</p><h2>The Afterparty Band</h2><p>New Year’s Eve · 31st Night</p><div className={styles.eventVenue}><strong>Old Hill Star Cinema</strong><span>Dimapur</span></div><a href="#switch-tables">Book a table on Ahibi <ChevronRight size={16} /></a></div>
-      </div>
+      <section className={styles.posterShowcase} aria-label="Switch Arena New Year's Eve posters">
+        <figure className={styles.posterFeature}><div className={styles.posterImage}>{assetSources["switch-nye-poster.webp"] && <Image src={assetSources["switch-nye-poster.webp"]} alt="The Afterparty Band at Switch Music Arena, New Year's Eve 31st Night" fill unoptimized sizes="(max-width: 700px) 75vw, 420px" />}</div><figcaption><strong>The Afterparty Band</strong><span>New Year’s Eve · 31st Night</span></figcaption></figure>
+        <figure className={styles.posterFeature}><div className={styles.posterImage}>{assetSources["switch-performer-poster.webp"] && <Image src={assetSources["switch-performer-poster.webp"]} alt="Switch Music Arena New Year's Eve live performer poster" fill unoptimized sizes="(max-width: 700px) 75vw, 360px" />}</div><figcaption><strong>Live at Switch Music Arena</strong><span>31 December · Show starts 7 PM</span></figcaption></figure>
+        <div className={styles.posterAction}><p className={styles.eyebrow}>NEW YEAR’S EVE · 31 DECEMBER 2026</p><h2>One night. Two big reasons to celebrate.</h2><p>The Afterparty Band live at Old Hill Star Cinema, Dimapur. Venue closes at 1 AM. Table bookings only; no walk-ins.</p><a href="#switch-tables" className={styles.heroCta}>Reserve your table <ChevronRight size={17} /></a></div>
+      </section>
       <div className={styles.perks}><span>Included with every table</span><b>Fruit salad</b><i /> <b>Peanut fry</b><em>On the house</em></div>
     </section>
 
@@ -263,31 +285,31 @@ export default function SwitchArenaTables() {
           <fieldset className={styles.packageChoice}><legend>Choose one food item</legend><small>Included in your table package</small>
             <div className={styles.foodOptions}>{foodChoices.map((option) => <label key={option.id} className={food === option.id ? styles.choiceActive : ""}><input type="radio" name="switch-food" value={option.id} checked={food === option.id} onChange={() => setFood(option.id)} /><span>{option.label}<small>{option.type}</small></span></label>)}</div>
           </fieldset>
-          <div className={styles.extra}><div><strong>Extra guests</strong><small>{money(1500)} each, subject to availability</small></div>
-            <div className={styles.stepper}><button type="button" disabled={extra === 0} onClick={() => setExtra(extra - 1)} aria-label="Remove extra guest"><Minus size={15} /></button>
-              <span aria-live="polite">{extra}</span><button type="button" disabled={extra >= 10} onClick={() => setExtra(extra + 1)} aria-label="Add extra guest"><Plus size={15} /></button></div></div>
+          {selected.capacity === 2
+            ? <div className={styles.venueExtraNote}><strong>Bringing an extra guest last minute?</strong><span>If the venue has space, it’s ₹2,000 per person, payable at the venue.</span></div>
+            : <div className={styles.extra}><div><strong>Extra guests</strong><small>{money(1500)} each, subject to availability</small></div><div className={styles.stepper}><button type="button" disabled={extra === 0} onClick={() => setExtra(extra - 1)} aria-label="Remove extra guest"><Minus size={15} /></button><span aria-live="polite">{extra}</span><button type="button" disabled={extra >= 10} onClick={() => setExtra(extra + 1)} aria-label="Add extra guest"><Plus size={15} /></button></div></div>}
           <div className={styles.cost}><div><span>Table package</span><strong>{money(selected.price)}</strong></div><div><span>Extra guests x {extra}</span><strong>{money(extra * 1500)}</strong></div><div className={styles.total}><span>Total preview</span><strong>{money(selected.price + extra * 1500)}</strong></div></div>
-          <button type="button" className={styles.primary} onClick={() => { setReview(true); setConfirmed(false); }}>Review reservation <Check size={17} /></button>
+          <button type="button" className={styles.primary} onClick={() => { setReview(true); setBookingRef(null); setBookingError(""); }}>Review reservation <Check size={17} /></button>
         </> : <div className={styles.empty}><Armchair size={30} /><strong>No table selected</strong><span>Tap a table on the plan or choose one from the list.</span></div>}
         <p className={styles.notice}><Users size={16} /> Table reservations are strictly for booking customers. No walk-ins.</p>
         <p className={styles.hint}>All package selections and table availability are subject to organiser confirmation.</p>
       </aside>
     </div>
     {selected && <div className={styles.mobileBar}><button type="button" onClick={() => document.getElementById("switch-selection")?.scrollIntoView({ behavior: "smooth" })}>{selected.id} � {money(selected.price)}</button>
-      <button type="button" className={styles.primary} onClick={() => { setReview(true); setConfirmed(false); }}>Review reservation</button></div>}
+      <button type="button" className={styles.primary} onClick={() => { setReview(true); setBookingRef(null); setBookingError(""); }}>Review reservation</button></div>}
     {review && selected && <div className={styles.overlay} onClick={() => setReview(false)}>
       <section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="review-title" onClick={(e) => e.stopPropagation()}>
         <button type="button" className={styles.close} onClick={() => setReview(false)} aria-label="Close review" autoFocus><X size={20} /></button>
-        <p className={styles.eyebrow}>RESERVATION REVIEW</p><h2 id="review-title">{confirmed ? "Selection ready" : "Review your table"}</h2>
+        <p className={styles.eyebrow}>RESERVATION REVIEW</p><h2 id="review-title">{bookingRef ? "Request received" : "Review your table"}</h2>
         <div className={styles.selectedCard}><TableDrawing table={selected} selected /><div><strong>{selected.id}</strong><span>{selected.label}</span><small>{zones.find((z) => z.id === selected.zone)?.name}</small></div></div>
-        <div className={styles.reviewDetails}><p><span>Preferred seats</span><strong>{seats.join(", ")}</strong></p><p><span>Drinks</span><strong>{drink}</strong></p><p><span>Food</span><strong>{foodChoices.find((option) => option.id === food)?.label}</strong></p><p><span>On the house</span><strong>Fruit salad &amp; peanut fry</strong></p></div>
-        <div className={styles.cost}><div><span>Table package</span><strong>{money(selected.price)}</strong></div><div><span>Extra guests x {extra}</span><strong>{money(extra * 1500)}</strong></div><div className={styles.total}><span>Total preview</span><strong>{money(selected.price + extra * 1500)}</strong></div></div>
-        {confirmed ? <p className={styles.notice}><Check size={17} /> Preview confirmed. No reservation or payment was made.</p>
+        <div className={styles.reviewDetails}><p><span>Preferred seats</span><strong>{seats.join(", ") || "No preference"}</strong></p><p><span>Included drinks</span><strong>{drink}</strong></p><p><span>Food choice</span><strong>{foodChoices.find((option) => option.id === food)?.label}</strong></p><p><span>On the house</span><strong>Fruit salad &amp; peanut fry</strong></p></div>
+        <div className={styles.cost}><div><span>Table package</span><strong>{money(selected.price)}</strong></div>{selected.capacity !== 2 && <div><span>Extra guests x {extra}</span><strong>{money(extra * 1500)}</strong></div>}<div className={styles.total}><span>Package total</span><strong>{money(selected.price + (selected.capacity === 2 ? 0 : extra * 1500))}</strong></div></div>
+        {bookingRef ? <div className={styles.bookingSuccess}><Check size={19} /><div><strong>Booking request sent</strong><span>Reference {bookingRef}. The organiser will contact you to confirm availability.</span></div></div>
           : loading ? <p className={styles.hint}>Checking sign-in.</p>
-          : !isAuthenticated ? <><p className={styles.hint}>Sign in to continue. Your table, drinks and food choices will be saved and restored here.</p>
-            <button type="button" className={styles.primary} onClick={login}><LogIn size={17} /> Sign in to continue</button></>
-          : <><p className={styles.hint}>Signed in. Live reservations will open after organiser confirmation.</p>
-            <button type="button" className={styles.primary} onClick={() => setConfirmed(true)}>Confirm preview <Check size={17} /></button></>}
+          : !isAuthenticated ? <><p className={styles.hint}>Sign in to continue. Your table and package choices will be saved and restored here.</p><button type="button" className={styles.primary} onClick={login}><LogIn size={17} /> Sign in to continue</button></>
+          : <><div className={styles.contactFields}><label>Booking under the name of<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} maxLength={100} autoComplete="name" /></label><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={18} autoComplete="tel" /></label></div>
+            {bookingError && <p className={styles.bookingError} role="alert">{bookingError}</p>}<p className={styles.hint}>This sends a reservation request to the organiser. You’ll hear from them to confirm availability.</p>
+            <button type="button" className={styles.primary} disabled={bookingLoading} onClick={submitBooking}>{bookingLoading ? "Sending request…" : "Send booking request"} <ChevronRight size={17} /></button></>}
       </section>
     </div>}
     {galleryImage !== null && <div className={styles.lightbox} role="dialog" aria-modal="true" aria-label="Switch Arena venue gallery" onClick={() => setGalleryImage(null)}>
