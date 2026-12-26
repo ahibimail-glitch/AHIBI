@@ -358,6 +358,8 @@ function EventTicketBookingsContent({ title, eventIds, hornbillDateCorrection }:
                   <p className="py-4 text-sm text-slate-500">Loading daily booking totals…</p>
                 ) : festivalDayStatsQuery.isError ? (
                   <p role="alert" className="py-4 text-sm text-red-600">Could not load daily booking totals: {festivalDayStatsQuery.error.message}</p>
+                ) : !Array.isArray(festivalDayStatsQuery.data?.festivalDays) ? (
+                  <p role="status" className="py-4 text-sm text-amber-800">Daily totals are waiting for the Render backend update. Refresh this page after the backend deploys.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <Table>
