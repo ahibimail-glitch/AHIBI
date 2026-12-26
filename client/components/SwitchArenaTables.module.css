@@ -175,3 +175,33 @@
 
 .packageSummary { display: grid; gap: 4px; margin: 13px 0 14px; padding: 11px 12px; border: 1px solid #e5d7f2; border-radius: 11px; background: linear-gradient(115deg,#faf5ff,#fffaf0); font-size: 12px; line-height: 1.4; }
 .packageSummary strong { color: var(--deep); font-size: 13px; }.packageSummary span { color: var(--muted); }
+
+/* Switch reservations: clear event posters, brand and contact details */
+.ahibiBrand img { width: 145px; height: 44px; object-fit: contain; }
+.switchBrand { position: relative; width: 116px; height: 52px; overflow: hidden; display: block; }
+.switchBrand img { position: absolute; left: 0; top: -48px; width: 116px; height: 174px; max-width: none; object-fit: contain; object-position: center; }
+.posterShowcase { position: relative; z-index: 1; max-width: 1220px; margin: 0 auto 20px; padding: 0 clamp(16px, 5vw, 72px); display: grid; grid-template-columns: minmax(220px, .9fr) minmax(220px, .75fr) minmax(250px, 1fr); align-items: center; gap: 16px; }
+.posterFeature { min-width: 0; margin: 0; padding: 9px; border: 1px solid #ffffffde; border-radius: 18px; background: #fffdfae8; box-shadow: 0 12px 30px #53317e19; transition: transform .22s ease, box-shadow .22s ease; }
+.posterFeature:first-child { transform: rotate(-1deg); }.posterFeature:nth-child(2) { transform: rotate(1deg) translateY(8px); }
+.posterFeature:hover { transform: translateY(-4px) rotate(0); box-shadow: 0 17px 34px #53317e28; }
+.posterImage { position: relative; width: 100%; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 11px; background: #f1eee9; }
+.posterImage img { object-fit: contain; }.posterFeature figcaption { display: grid; gap: 3px; padding: 9px 3px 2px; }.posterFeature figcaption strong { font-size: 14px; }.posterFeature figcaption span { color: var(--muted); font-size: 11px; }
+.posterAction { padding: 16px 8px; }.posterAction h2 { margin: 0; font-size: clamp(26px,3vw,38px); }.posterAction > p:not(.eyebrow) { color: var(--muted); line-height: 1.55; font-size: 14px; }
+.venueExtraNote { display: grid; gap: 4px; margin: 12px 0; padding: 11px 12px; border: 1px solid #efcda7; border-radius: 11px; background: #fff8ef; color: #68421d; font-size: 12px; line-height: 1.4; }.venueExtraNote strong { font-size: 12px; }.venueExtraNote span { color: #725c47; }
+.contactFields { display: grid; gap: 10px; margin: 14px 0 8px; }.contactFields label { display: grid; gap: 5px; color: var(--ink); font-size: 12px; font-weight: 700; }.contactFields input { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; }.contactFields input:focus { outline: 2px solid #a27bc0; border-color: transparent; }
+.bookingError { margin: 8px 0; color: #ae2732; font-size: 12px; line-height: 1.4; }.bookingSuccess { display: flex; gap: 9px; margin-top: 15px; padding: 12px; border: 1px solid #b7dfc4; border-radius: 12px; background: #f1fbf4; color: #24583a; }.bookingSuccess svg { flex: none; }.bookingSuccess div { display: grid; gap: 3px; font-size: 12px; line-height: 1.4; }.bookingSuccess span { color: #4b6c56; }
+@media(max-width: 900px) {
+ .posterShowcase { grid-template-columns: minmax(190px,1fr) minmax(190px,.85fr); max-width: 760px; gap: 12px; }
+ .posterAction { grid-column: 1 / -1; padding: 8px 2px 12px; }
+}
+@media(max-width: 560px) {
+ .ahiBiBrand img { width: 122px; height: 38px; }.ahibiBrand img { width: 122px; height: 38px; }
+ .switchBrand { width: 95px; height: 44px; }.switchBrand img { top: -40px; width: 95px; height: 143px; }
+ .posterShowcase { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-inline: 12px; margin-bottom: 14px; }
+ .posterFeature { padding: 6px; border-radius: 13px; }.posterFeature:first-child,.posterFeature:nth-child(2) { transform: none; }.posterImage { border-radius: 8px; aspect-ratio: 3 / 4.15; }
+ .posterFeature figcaption { padding: 7px 2px 2px; }.posterFeature figcaption strong { font-size: 11px; line-height: 1.2; }.posterFeature figcaption span { font-size: 9px; line-height: 1.3; }
+ .posterAction { padding: 10px 2px 5px; }.posterAction h2 { font-size: 24px; }.posterAction > p:not(.eyebrow) { font-size: 12px; margin: 6px 0; }
+}
+@media(prefers-reduced-motion: reduce) {
+ .posterFeature { transition: none; }
+}
