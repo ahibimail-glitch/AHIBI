@@ -124,7 +124,8 @@ export default function SwitchArenaTables() {
   const [zoom, setZoom] = useState(1);
   const [ready, setReady] = useState(false);
   const [review, setReview] = useState(false);
-  const [bookingRef, setBookingRef] = useState<string | null>(null);\n  const [paidTicket, setPaidTicket] = useState<PaidTicket | null>(null);
+  const [bookingRef, setBookingRef] = useState<string | null>(null);
+  const [paidTicket, setPaidTicket] = useState<PaidTicket | null>(null);
   const [paymentProof, setPaymentProof] = useState<PaymentProof | null>(null);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState("");
