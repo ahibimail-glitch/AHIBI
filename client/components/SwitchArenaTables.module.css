@@ -172,3 +172,6 @@
  .eventPoster { height: 142px; }.eventCopy h2 { font-size: 21px; }.eventCopy > p:not(.eyebrow) { font-size: 12px; margin-bottom: 8px; }
  .eventCopy .eyebrow { font-size: 9px; letter-spacing: .09em; }.eventVenue { font-size: 11px; }.eventVenue span { font-size: 10px; }.eventCopy > a { margin-top: 9px; font-size: 11px; }
 }
+
+.packageSummary { display: grid; gap: 4px; margin: 13px 0 14px; padding: 11px 12px; border: 1px solid #e5d7f2; border-radius: 11px; background: linear-gradient(115deg,#faf5ff,#fffaf0); font-size: 12px; line-height: 1.4; }
+.packageSummary strong { color: var(--deep); font-size: 13px; }.packageSummary span { color: var(--muted); }
