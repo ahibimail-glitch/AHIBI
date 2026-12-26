@@ -65,8 +65,9 @@ export default function SwitchArenaOrganiser() {
     return bookings.filter((booking) => [booking.bookingRef, booking.customerName, booking.phone, booking.tableId, booking.drink, foodName[booking.food] || booking.food].some((value) => String(value || "").toLowerCase().includes(needle)));
   }, [bookings, query]);
   const pending = bookings.filter((booking) => booking.status === "pending_confirmation").length;
-  const confirmed = bookings.filter((booking) => booking.status === "confirmed" && booking.paymentStatus === "completed").length;\n  const checkedIn = bookings.filter((booking) => booking.paymentStatus === "completed" && booking.checkInStatus === "checked_in").length;\n  const notCheckedIn = Math.max(0, confirmed - checkedIn);
-  const requestedValue = bookings.reduce((sum, booking) => sum + Number(booking.estimatedTotal || booking.packagePrice), 0);
+  const confirmed = bookings.filter((booking) => booking.status === "confirmed" && booking.paymentStatus === "completed").length;
+  const checkedIn = bookings.filter((booking) => booking.paymentStatus === "completed" && booking.checkInStatus === "checked_in").length;
+  const notCheckedIn = Math.max(0, confirmed - checkedIn);
 
   return <main className={styles.page}>
     <header className={styles.header}>
