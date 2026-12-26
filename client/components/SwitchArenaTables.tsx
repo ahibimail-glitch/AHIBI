@@ -12,7 +12,7 @@ type Zone = "main" | "gallery" | "vip";
 type Table = { id: string; capacity: number; zone: Zone; label: string; price: number };
 type Guide = "manager" | "waiter" | "chef";
 type FoodChoice = "chilli-chicken" | "pork-bhujia" | "salt-corn" | "dragon-paneer";
-type PaidTicket = { bookingRef: string; qrCode: string; ticketType: string; eventId: string };
+type PaidTicket = { bookingRef: string; qrCode: string; ticketType: string; eventId: string };\ntype PaymentProof = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 declare global {
   interface Window {
     Razorpay?: new (options: Record<string, unknown>) => { open: () => void; on: (event: string, callback: (payload: any) => void) => void };
@@ -123,7 +123,7 @@ export default function SwitchArenaTables() {
   const [zoom, setZoom] = useState(1);
   const [ready, setReady] = useState(false);
   const [review, setReview] = useState(false);
-  const [bookingRef, setBookingRef] = useState<string | null>(null);\n  const [paidTicket, setPaidTicket] = useState<PaidTicket | null>(null);
+  const [bookingRef, setBookingRef] = useState<string | null>(null);\n  const [paidTicket, setPaidTicket] = useState<PaidTicket | null>(null);\n  const [paymentProof, setPaymentProof] = useState<PaymentProof | null>(null);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState("");
   const [customerName, setCustomerName] = useState("");
@@ -201,9 +201,19 @@ export default function SwitchArenaTables() {
     try { sessionStorage.setItem(storageKey, JSON.stringify({ id: selectedId, seats, extra, drink, food } satisfies SavedSelection)); } catch { return; }
     router.push("/auth?redirect=" + encodeURIComponent("/switch-arena-tables?resume=1"));
   }
+  async function verifySwitchPayment(payment: PaymentProof, token: string, api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000") {
+    setBookingLoading(true); setBookingError("");
+    try {
+      const verified = await fetch(`${api}/api/switch-arena/bookings/verify-payment`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(payment) });
+      const settled = await verified.json();
+      if (!verified.ok || !settled.success) throw new Error(settled.message || "Payment confirmation is still processing. Do not pay again; retry verification shortly.");
+      setPaidTicket(settled.data); setPaymentProof(null);
+    } catch (error) { setBookingError(error instanceof Error ? error.message : "Payment confirmation is still processing. Do not pay again."); }
+    finally { setBookingLoading(false); }
+  }
   async function submitBooking() {
     if (!selected || !customerName.trim() || !phone.trim()) { setBookingError("Enter the booking name and phone number to continue."); return; }
-    setBookingLoading(true); setBookingError(""); setPaidTicket(null);
+    setBookingLoading(true); setBookingError(""); setPaidTicket(null); setPaymentProof(null);
     try {
       const token = localStorage.getItem("token");
       const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -216,15 +226,9 @@ export default function SwitchArenaTables() {
         key: result.data.key, amount: result.data.amount, currency: result.data.currency,
         name: "AHIBI · Switch Arena", description: result.data.description, order_id: result.data.orderId,
         prefill: result.data.prefill, theme: { color: "#6f3aa6" },
-        handler: async (payment: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
-          setBookingLoading(true);
-          try {
-            const verified = await fetch(`${api}/api/switch-arena/bookings/verify-payment`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(payment) });
-            const settled = await verified.json();
-            if (!verified.ok || !settled.success) throw new Error(settled.message || "Payment confirmation is still processing. Do not pay again; refresh shortly.");
-            setPaidTicket(settled.data);
-          } catch (error) { setBookingError(error instanceof Error ? error.message : "Payment confirmation is still processing. Do not pay again."); }
-          finally { setBookingLoading(false); }
+        handler: async (payment: PaymentProof) => {
+          setPaymentProof(payment);
+          await verifySwitchPayment(payment, token, api);
         },
       });
       checkout.on("payment.failed", (failure: { error?: { description?: string } }) => setBookingError(failure.error?.description || "Payment did not complete. You can try again."));
@@ -364,11 +368,11 @@ export default function SwitchArenaTables() {
         <div className={styles.selectedCard}><TableDrawing table={selected} selected /><div><strong>{selected.id}</strong><span>{selected.label}</span><small>{zones.find((z) => z.id === selected.zone)?.name}</small></div></div>
         <div className={styles.reviewDetails}><p><span>Preferred seats</span><strong>{seats.join(", ") || "No preference"}</strong></p><p><span>Included drinks</span><strong>{drink}</strong></p><p><span>Food choice</span><strong>{foodChoices.find((option) => option.id === food)?.label}</strong></p><p><span>On the house</span><strong>Fruit salad &amp; peanut fry</strong></p></div>
         <div className={styles.cost}><div><span>Table package</span><strong>{money(selected.price)}</strong></div>{selected.capacity !== 2 && <div><span>Extra guests x {extra}</span><strong>{money(extra * 1500)}</strong></div>}<div className={styles.total}><span>Package total</span><strong>{money(selected.price + (selected.capacity === 2 ? 0 : extra * 1500))}</strong></div></div>
-        {paidTicket ? <div className={styles.bookingSuccess}><Check size={19} /><div><strong>Payment confirmed · ticket ready</strong><span>{paidTicket.ticketType} · Thursday, 31 December 2026 · Ref {paidTicket.bookingRef}</span><img src={paidTicket.qrCode} alt="QR code for Switch Arena table ticket" width={220} height={220} style={{ display: "block", margin: "16px auto", borderRadius: 12 }} /><button type="button" className={styles.primary} onClick={downloadTicket}>Download table ticket</button></div></div> : bookingRef ? <div className={styles.bookingSuccess}><Check size={19} /><div><strong>Payment checkout is open</strong><span>Complete Razorpay payment to generate your QR ticket. Reference {bookingRef}.</span></div></div>
+        {paidTicket ? <div className={styles.bookingSuccess}><Check size={19} /><div><strong>Payment confirmed · ticket ready</strong><span>{paidTicket.ticketType} · Thursday, 31 December 2026 · Ref {paidTicket.bookingRef}</span><img src={paidTicket.qrCode} alt="QR code for Switch Arena table ticket" width={220} height={220} style={{ display: "block", margin: "16px auto", borderRadius: 12 }} /><button type="button" className={styles.primary} onClick={downloadTicket}>Download table ticket</button></div></div> : paymentProof ? <div className={styles.bookingSuccess}><Check size={19} /><div><strong>Payment received · preparing your ticket</strong><span>Please retry verification if the ticket does not appear. Do not make another payment.</span><button type="button" className={styles.primary} disabled={bookingLoading} onClick={() => { const token = localStorage.getItem("token"); if (token) void verifySwitchPayment(paymentProof, token); }}>{bookingLoading ? "Checking payment…" : "Retry payment verification"}</button></div></div> : bookingRef && !bookingError ? <div className={styles.bookingSuccess}><Check size={19} /><div><strong>Payment checkout is open</strong><span>Complete Razorpay payment to generate your QR ticket. Reference {bookingRef}.</span></div></div>
           : loading ? <p className={styles.hint}>Checking sign-in.</p>
           : !isAuthenticated ? <><p className={styles.hint}>Sign in to continue. Your table and package choices will be saved and restored here.</p><button type="button" className={styles.primary} onClick={login}><LogIn size={17} /> Sign in to continue</button></>
           : <><div className={styles.contactFields}><label>Booking under the name of<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} maxLength={100} autoComplete="name" /></label><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={18} autoComplete="tel" /></label></div>
-            {bookingError && <p className={styles.bookingError} role="alert">{bookingError}</p>}<p className={styles.hint}>Razorpay will collect the table package payment. A QR ticket is generated after the payment is captured.</p>
+            {bookingError && <p className={styles.bookingError} role="alert">{bookingError}</p>}{!bookingRef && <><p className={styles.hint}>Razorpay will collect the table package payment. A QR ticket is generated after the payment is captured.</p>
             <button type="button" className={styles.primary} disabled={bookingLoading} onClick={submitBooking}>{bookingLoading ? "Starting secure checkout…" : "Pay and get ticket"} <ChevronRight size={17} /></button></>}
       </section>
     </div>}
