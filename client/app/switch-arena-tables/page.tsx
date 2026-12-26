@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import SwitchArenaTables from "@/components/SwitchArenaTables";
 
 export const metadata: Metadata = {
-  title: "Switch Arena | Table Booking Preview | Ahibi",
-  description: "Interactive table booking review for Switch Arena.",
+  title: "Switch Arena Table Reservations | Ahibi",
+  description: "Choose your Switch Arena table, package and food selections.",
   robots: { index: false, follow: false },
 };
 
