@@ -22,12 +22,12 @@ const zones: { id: Zone; name: string; detail: string }[] = [
 const tableOptions: { key: string; zone: Zone; capacity: number; name: string }[] = [
   { key: "main-2", zone: "main", capacity: 2, name: "Table for 2" },
   { key: "main-4", zone: "main", capacity: 4, name: "Table for 4" },
-  { key: "gallery-4", zone: "gallery", capacity: 4, name: "Gallery · Table for 4" },
+  { key: "gallery-4", zone: "gallery", capacity: 4, name: "Table for 4" },
   { key: "main-6", zone: "main", capacity: 6, name: "Table for 6" },
-  { key: "gallery-6", zone: "gallery", capacity: 6, name: "Gallery · Table for 6" },
+  { key: "gallery-6", zone: "gallery", capacity: 6, name: "Table for 6" },
   { key: "main-8", zone: "main", capacity: 8, name: "Table for 8" },
-  { key: "vip-8", zone: "vip", capacity: 8, name: "VIP · Table for 8" },
-  { key: "vip-10", zone: "vip", capacity: 10, name: "VIP · Table for 10" },
+  { key: "vip-8", zone: "vip", capacity: 8, name: "Table for 8" },
+  { key: "vip-10", zone: "vip", capacity: 10, name: "Table for 10" },
 ];
 const priceByCapacity: Record<number, number> = { 2: 10000, 4: 15000, 6: 18000, 8: 20000, 10: 25000 };
 function makeTables(zone: Zone, capacity: number, count: number, prefix: string, label: string): Table[] {
