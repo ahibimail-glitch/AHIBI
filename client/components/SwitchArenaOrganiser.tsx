@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import Image from "next/image";
 import { ArrowLeft, CalendarDays, CircleCheck, Clock3, LogOut, RefreshCw, Search, Users } from "lucide-react";
 import styles from "./SwitchArenaOrganiser.module.css";
@@ -44,7 +45,7 @@ export default function SwitchArenaOrganiser() {
     if (saved) { setToken(saved); void loadBookings(saved); }
   }, []);
 
-  async function signIn(event: React.FormEvent<HTMLFormElement>) {
+  async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setLoading(true); setError("");
     try {
       const response = await fetch(`${API}/api/switch-arena/organiser/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
