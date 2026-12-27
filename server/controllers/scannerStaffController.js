@@ -14,6 +14,7 @@ function safeStaff(staff) {
     isActive: staff.isActive,
     eventAssignments: staff.eventAssignments || null,
     canScanEuphoria: Boolean(staff.canScanEuphoria),
+    euphoriaAssignment: staff.euphoriaAssignment || { canScan: Boolean(staff.canScanEuphoria), canIssueWristbands: false, canSellOnsite: false, canViewCounts: false },
     createdAt: staff.createdAt,
     updatedAt: staff.updatedAt,
   };
@@ -139,12 +140,16 @@ exports.setAssignments = async (req, res) => {
 
 exports.setEuphoriaAccess = async (req, res) => {
   const { id } = req.params;
-  const { canScanEuphoria } = req.body || {};
-  if (!mongoose.isValidObjectId(id) || typeof canScanEuphoria !== 'boolean') {
-    return res.status(400).json({ success: false, message: 'A valid account ID and Euphoria scan permission are required.' });
+  const permissions = req.body?.euphoriaAssignment;
+  const validKeys = ['canScan', 'canIssueWristbands', 'canSellOnsite', 'canViewCounts'];
+  if (!mongoose.isValidObjectId(id) || !permissions || validKeys.some((key) => typeof permissions[key] !== 'boolean')) {
+    return res.status(400).json({ success: false, message: 'A valid account ID and all four Euphoria permission flags are required.' });
   }
+  const euphoriaAssignment = Object.fromEntries(validKeys.map((key) => [key, permissions[key]]));
   try {
-    const staff = await ScannerStaff.findByIdAndUpdate(id, { $set: { canScanEuphoria } }, { new: true });
+    const staff = await ScannerStaff.findByIdAndUpdate(id, {
+      $set: { euphoriaAssignment, canScanEuphoria: euphoriaAssignment.canScan },
+    }, { new: true, runValidators: true });
     if (!staff) return res.status(404).json({ success: false, message: 'Scanner account not found.' });
     return res.json({ success: true, data: safeStaff(staff) });
   } catch (error) {

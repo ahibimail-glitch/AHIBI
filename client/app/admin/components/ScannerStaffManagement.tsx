@@ -8,6 +8,7 @@ type ScannerStaff = {
   username: string;
   isActive: boolean;
   canScanEuphoria?: boolean;
+  euphoriaAssignment?: { canScan: boolean; canIssueWristbands: boolean; canSellOnsite: boolean; canViewCounts: boolean };
   createdAt: string;
   eventAssignments: null | Array<{ event: string; canScan: boolean; canIssueWristbands: boolean; canSellOnsite: boolean; canViewCounts: boolean; allowedDays?: string[] }>;
 };
@@ -177,15 +178,17 @@ export default function ScannerStaffManagement() {
     finally { setBusy(false); }
   };
 
-  const setEuphoriaAccess = async (account: ScannerStaff, enabled: boolean) => {
+  const setEuphoriaPermission = async (account: ScannerStaff, permission: 'canScan' | 'canIssueWristbands' | 'canSellOnsite' | 'canViewCounts', value: boolean) => {
+    const current = account.euphoriaAssignment || { canScan: Boolean(account.canScanEuphoria), canIssueWristbands: false, canSellOnsite: false, canViewCounts: false };
+    const euphoriaAssignment = { ...current, [permission]: value };
     setBusy(true); setError(''); setNotice('');
     try {
       const response = await fetch(`${apiUrl}/api/admin/scanner-staff/${account.id}/euphoria-access`, {
-        method: 'PATCH', headers: headers(), body: JSON.stringify({ canScanEuphoria: enabled }),
+        method: 'PATCH', headers: headers(), body: JSON.stringify({ euphoriaAssignment }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'Unable to update Euphoria access.');
-      setNotice(`Euphoria scanner access ${enabled ? 'enabled' : 'removed'} for ${account.username}.`);
+      setNotice(`Euphoria permissions updated for ${account.username}.`);
       await loadStaff();
     } catch (accessError) {
       setError(accessError instanceof Error ? accessError.message : 'Unable to update Euphoria access.');
@@ -332,11 +335,9 @@ export default function ScannerStaffManagement() {
                   <p className="font-semibold text-slate-900">{account.username}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <div className="rounded-md border border-violet-200 bg-violet-50 px-2 py-2 text-xs text-slate-700">
-                      <label className="flex items-center gap-1.5 font-semibold">
-                        <input type="checkbox" checked={Boolean(account.canScanEuphoria)} disabled={busy} onChange={(e) => void setEuphoriaAccess(account, e.target.checked)} />
-                        Euphoria Festival 2026 · Scan tickets
-                      </label>
-                      <p className="mt-1 pl-5 text-[11px] text-slate-500">Uses Euphoria’s dedicated QR check-in.</p>
+                      <p className="font-semibold">Euphoria Festival 2026</p>
+                      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 pl-1 text-slate-600">{([['canScan', 'Scan'], ['canIssueWristbands', 'Issue bands'], ['canSellOnsite', 'Box office'], ['canViewCounts', 'View counts']] as const).map(([key, title]) => <label key={key} className="flex items-center gap-1"><input type="checkbox" disabled={busy} checked={Boolean((account.euphoriaAssignment || { canScan: account.canScanEuphoria, canIssueWristbands: false, canSellOnsite: false, canViewCounts: false })[key])} onChange={(e) => void setEuphoriaPermission(account, key, e.target.checked)} />{title}</label>)}</div>
+                      <p className="mt-1 pl-1 text-[11px] text-slate-500">Euphoria QR check-in and event operations.</p>
                     </div>
                     {events.map((event) => {
                       const checked = account.eventAssignments == null || account.eventAssignments.some((item) => String(item.event) === event._id);

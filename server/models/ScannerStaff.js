@@ -41,6 +41,12 @@ const scannerStaffSchema = new mongoose.Schema({
     default: undefined,
   },
   canScanEuphoria: { type: Boolean, default: false },
+  euphoriaAssignment: {
+    canScan: { type: Boolean, default: false },
+    canIssueWristbands: { type: Boolean, default: false },
+    canSellOnsite: { type: Boolean, default: false },
+    canViewCounts: { type: Boolean, default: false },
+  },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Admin',
