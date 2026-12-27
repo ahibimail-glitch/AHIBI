@@ -7,6 +7,7 @@ type ScannerStaff = {
   id: string;
   username: string;
   isActive: boolean;
+  canScanEuphoria?: boolean;
   createdAt: string;
   eventAssignments: null | Array<{ event: string; canScan: boolean; canIssueWristbands: boolean; canSellOnsite: boolean; canViewCounts: boolean; allowedDays?: string[] }>;
 };
@@ -68,7 +69,7 @@ export default function ScannerStaffManagement() {
   }, [headers, router]);
 
   const loadEvents = useCallback(async () => {
-    const response = await fetch(`${apiUrl}/api/admin/events/all?limit=10000`, { headers: headers() });
+    const response = await fetch(`${apiUrl}/api/admin/events?status=approved`, { headers: headers() });
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || 'Unable to load events.');
     setEvents(result.data?.events || []);
@@ -174,6 +175,21 @@ export default function ScannerStaffManagement() {
       setNotice(`Festival work dates updated for ${account.username}.`); await loadStaff();
     } catch (saveError) { setError(saveError instanceof Error ? saveError.message : 'Unable to save festival work dates.'); }
     finally { setBusy(false); }
+  };
+
+  const setEuphoriaAccess = async (account: ScannerStaff, enabled: boolean) => {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(`${apiUrl}/api/admin/scanner-staff/${account.id}/euphoria-access`, {
+        method: 'PATCH', headers: headers(), body: JSON.stringify({ canScanEuphoria: enabled }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Unable to update Euphoria access.');
+      setNotice(`Euphoria scanner access ${enabled ? 'enabled' : 'removed'} for ${account.username}.`);
+      await loadStaff();
+    } catch (accessError) {
+      setError(accessError instanceof Error ? accessError.message : 'Unable to update Euphoria access.');
+    } finally { setBusy(false); }
   };
 
   const copyStaffLink = async (account: ScannerStaff, event: EventOption, mode: 'scan' | 'box-office') => {
@@ -315,6 +331,13 @@ export default function ScannerStaffManagement() {
                 <div>
                   <p className="font-semibold text-slate-900">{account.username}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="rounded-md border border-violet-200 bg-violet-50 px-2 py-2 text-xs text-slate-700">
+                      <label className="flex items-center gap-1.5 font-semibold">
+                        <input type="checkbox" checked={Boolean(account.canScanEuphoria)} disabled={busy} onChange={(e) => void setEuphoriaAccess(account, e.target.checked)} />
+                        Euphoria Festival 2026 · Scan tickets
+                      </label>
+                      <p className="mt-1 pl-5 text-[11px] text-slate-500">Uses Euphoria’s dedicated QR check-in.</p>
+                    </div>
                     {events.map((event) => {
                       const checked = account.eventAssignments == null || account.eventAssignments.some((item) => String(item.event) === event._id);
                       const assignment = account.eventAssignments?.find((item) => String(item.event) === event._id);
