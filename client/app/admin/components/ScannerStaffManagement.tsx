@@ -68,7 +68,7 @@ export default function ScannerStaffManagement() {
   }, [headers, router]);
 
   const loadEvents = useCallback(async () => {
-    const response = await fetch(`${apiUrl}/api/admin/events?status=approved`, { headers: headers() });
+    const response = await fetch(`${apiUrl}/api/admin/events/all?limit=10000`, { headers: headers() });
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || 'Unable to load events.');
     setEvents(result.data?.events || []);
