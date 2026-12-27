@@ -545,6 +545,10 @@ async function handleScan(req, res) {
     const actorId = req.scannerStaff ? String(req.scannerStaff._id) : (req.user ? String(req.user._id) : null);
     const actorName = req.scannerStaff ? req.scannerStaff.username : (req.user ? (req.user.name || req.user.email) : null);
 
+    if (req.scannerStaff && !req.scannerStaff.canScanEuphoria) {
+      return res.status(403).json({ status: 'FORBIDDEN', message: 'Your account is not assigned to scan Euphoria Festival tickets.' });
+    }
+
     // Day override (for testing before the festival); otherwise IST today.
     const scanDay = typeof body.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.day) ? body.day : istToday();
 
