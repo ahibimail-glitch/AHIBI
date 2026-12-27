@@ -40,6 +40,7 @@ const scannerStaffSchema = new mongoose.Schema({
     type: [EventAssignmentSchema],
     default: undefined,
   },
+  canScanEuphoria: { type: Boolean, default: false },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Admin',

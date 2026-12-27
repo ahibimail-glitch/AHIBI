@@ -49,7 +49,7 @@ export default function WristbandManagement() {
     return { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
   }, [router]);
   const loadEvents = useCallback(async () => {
-    const response = await fetch(`${apiUrl}/api/admin/events/all?limit=10000`, { headers: headers() });
+    const response = await fetch(`${apiUrl}/api/admin/events?status=approved`, { headers: headers() });
     const result = await readApiResponse(response, 'Unable to load events.');
     setEvents(result.data?.events || []);
   }, [headers]);
