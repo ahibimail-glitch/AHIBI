@@ -13,6 +13,7 @@ function safeStaff(staff) {
     username: staff.username,
     isActive: staff.isActive,
     eventAssignments: staff.eventAssignments || null,
+    canScanEuphoria: Boolean(staff.canScanEuphoria),
     createdAt: staff.createdAt,
     updatedAt: staff.updatedAt,
   };
@@ -133,6 +134,22 @@ exports.setAssignments = async (req, res) => {
   } catch (error) {
     console.error('Unable to assign scanner events:', error);
     return res.status(500).json({ success: false, message: 'Unable to update scanner event assignments.' });
+  }
+};
+
+exports.setEuphoriaAccess = async (req, res) => {
+  const { id } = req.params;
+  const { canScanEuphoria } = req.body || {};
+  if (!mongoose.isValidObjectId(id) || typeof canScanEuphoria !== 'boolean') {
+    return res.status(400).json({ success: false, message: 'A valid account ID and Euphoria scan permission are required.' });
+  }
+  try {
+    const staff = await ScannerStaff.findByIdAndUpdate(id, { $set: { canScanEuphoria } }, { new: true });
+    if (!staff) return res.status(404).json({ success: false, message: 'Scanner account not found.' });
+    return res.json({ success: true, data: safeStaff(staff) });
+  } catch (error) {
+    console.error('Unable to assign Euphoria scanner access:', error);
+    return res.status(500).json({ success: false, message: 'Unable to update Euphoria scanner access.' });
   }
 };
 
