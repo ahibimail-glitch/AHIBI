@@ -545,7 +545,7 @@ async function handleScan(req, res) {
     const actorId = req.scannerStaff ? String(req.scannerStaff._id) : (req.user ? String(req.user._id) : null);
     const actorName = req.scannerStaff ? req.scannerStaff.username : (req.user ? (req.user.name || req.user.email) : null);
 
-    if (req.scannerStaff && !req.scannerStaff.canScanEuphoria) {
+    if (req.scannerStaff && !(req.scannerStaff.euphoriaAssignment?.canScan || req.scannerStaff.canScanEuphoria)) {
       return res.status(403).json({ status: 'FORBIDDEN', message: 'Your account is not assigned to scan Euphoria Festival tickets.' });
     }
 
