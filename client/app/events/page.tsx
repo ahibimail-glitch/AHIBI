@@ -72,43 +72,13 @@ const RSVP_WORKSHOP_EVENT_ID = "6ac644e31e7f6f9476b839c0";
 const HORNBILL_SHOWCASE_EVENT_ID = "6ab402a990e6bc7f24d420a2";
 const CANCELLED_NUSC_MATCH_ID = "6adcf344a2766b8803f4efe2";
 const CANCELLED_NUSC_MATCH_SLUG = "nusc-home-match-20261219";
-
-const EUPHORIA_FESTIVAL_ID = "euphoria-festival-2026";
-const EUPHORIA_FESTIVAL: Event = {
-  _id: EUPHORIA_FESTIVAL_ID,
-  title: "Euphoria Festival 2026",
-  description: "The first-ever festival in Nagaland \u2014 music, culture, sports & lifestyle. 27\u201329 December, Avora Resort, Ch\u00fcmoukedima.",
-  banner: "/euphoria/festival-2026.webp",
-  category: "Music",
-  startDate: "2026-12-27T10:00:00+05:30",
-  endDate: "2026-12-29T23:00:00+05:30",
-  location: { address: "Avora Resort, Seitheke Basa", city: "Ch\u00fcmoukedima" },
-  ticketTypes: [{ name: "Festival Entry", price: 200, quantity: 1000 }],
-  status: "published",
-  isFeatured: true,
-  slug: "euphoria-festival-2026",
-};
-
-const EUPHORIA_FEATURE_HERO = {
-  url: "/euphoria/festival-2026.webp",
-  width: 1536,
-  height: 2048,
-  href: "/euphoria-festival-2026",
-  alt: "Euphoria Festival 2026 — 27 to 29 December at Avora Resort, Chümoukedima",
-};
-
 const isArchivedHornbillPromotion = (event: Pick<Event, "title" | "slug">) => {
   const label = `${event.title || ""} ${event.slug || ""}`.toLowerCase();
   return label.includes("heli taxi") || label.includes("merch") ||
     (label.includes("hornbill") && label.includes("festival"));
 };
-
-const isEuphoriaFestival = (event: Pick<Event, "title" | "slug">) =>
-  `${event.title || ""} ${event.slug || ""}`.toLowerCase().includes("euphoria");
-
 const getEventHref = (event: Event): string => {
   if (String(event._id) === RSVP_WORKSHOP_EVENT_ID) return "/events/workshop-rsvp";
-  if (String(event._id) === EUPHORIA_FESTIVAL_ID || isEuphoriaFestival(event)) return "/euphoria-festival-2026";
   if (
     String(event._id) === HORNBILL_SHOWCASE_EVENT_ID ||
     String((event as any).slug || "") === "ticket-to-hornbill-showcase-day1" ||
@@ -141,12 +111,12 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
       {/* Poster — fixed 2:3 so all event cards match (standard Ahibi poster ratio) */}
       <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl bg-gray-100 shadow-sm">
         <Image
-          src={isEuphoriaFestival(event) ? "/euphoria/festival-2026.webp" : event.slug === "noel-christmas-wonderland-2026" ? "/noel/mobile.webp" : getNuscMatchArtwork(event.slug)?.poster || event.banner || "/placeholder.svg"}
+          src={event.slug === "noel-christmas-wonderland-2026" ? "/noel/mobile.webp" : getNuscMatchArtwork(event.slug)?.poster || event.banner || "/placeholder.svg"}
           alt={event.title}
           fill
           sizes="(max-width: 640px) 50vw, 20vw"
           priority={index < 8}
-          className={`${isEuphoriaFestival(event) ? "object-contain bg-[#191615]" : "object-cover object-center"} transition-transform duration-500 group-hover:scale-105 ${isPast ? "grayscale-[40%]" : ""}`}
+          className={`object-cover object-center transition-transform duration-500 group-hover:scale-105 ${isPast ? "grayscale-[40%]" : ""}`}
         />
 
         {/* Gradient overlay */}
@@ -249,12 +219,12 @@ export default function EventsPage() {
         const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/events?limit=1000&includePast=true`);
         if (!res.ok) throw new Error("Failed to fetch events");
         const data: EventsResponse = await res.json();
-        setEvents([...(data.data.events || []).filter((event) =>
+        setEvents((data.data.events || []).filter((event) =>
           String(event._id) !== CANCELLED_NUSC_MATCH_ID &&
           String((event as any).slug || "").toLowerCase() !== CANCELLED_NUSC_MATCH_SLUG &&
           !isArchivedHornbillPromotion(event) &&
-          !isEuphoriaFestival(event)
-        ), EUPHORIA_FESTIVAL]);
+          !`${event.title || ""} ${event.slug || ""}`.toLowerCase().includes("euphoria")
+        ));
       } catch (e) {
         setError(e instanceof Error ? e.message : "Failed to load events");
       } finally {
@@ -291,15 +261,12 @@ export default function EventsPage() {
             const isArchivedPromo = label.includes("hornbill") || label.includes("merch") || label.includes("heli taxi");
             return !isArchivedPromo && (label.includes("events") || i.type === "events");
           });
-          setHeroImages([
-            EUPHORIA_FEATURE_HERO,
-            ...imgs.map((i: any) => ({ url: i.url })),
-          ]);
+          setHeroImages(imgs.map((i: any) => ({ url: i.url })));
         } else {
-          setHeroImages([EUPHORIA_FEATURE_HERO, { url: "/images/carausel1.jpg" }]);
+          setHeroImages([{ url: "/images/carausel1.jpg" }]);
         }
       } catch {
-        setHeroImages([EUPHORIA_FEATURE_HERO, { url: "/images/carausel1.jpg" }]);
+        setHeroImages([{ url: "/images/carausel1.jpg" }]);
       } finally {
         setLoadingHero(false);
       }
@@ -492,17 +459,7 @@ export default function EventsPage() {
                 transition={{ duration: 0.8 }}
                 className="relative w-full"
               >
-                {currentHero?.href === "/euphoria-festival-2026" ? (
-                  <Link href="/euphoria-festival-2026" className="mx-auto grid max-w-6xl items-center gap-5 bg-[#191615] px-5 py-5 text-[#f6ead6] md:grid-cols-[1fr_240px] md:px-12 lg:grid-cols-[1fr_300px]">
-                    <div>
-                      <p className="text-xs font-bold tracking-[0.18em] text-orange-300">NOVA ENTERTAINMENT NAGALAND · FIRST EDITION</p>
-                      <h2 className="mt-3 text-4xl font-black uppercase leading-none md:text-6xl">Euphoria <span className="text-[#e34a2b]">Festival 2026</span></h2>
-                      <p className="mt-3 text-sm md:text-lg">27–29 December · Avora Resort, Chümoukedima</p>
-                      <span className="mt-4 inline-block rounded-lg bg-[#c63720] px-4 py-2 text-sm font-bold text-white">Explore festival →</span>
-                    </div>
-                    <img src="/euphoria/festival-2026.webp" alt="Euphoria Festival 2026 official poster" className="mx-auto max-h-72 w-auto max-w-full rounded-lg object-contain md:max-h-80" />
-                  </Link>
-                ) : currentHero?.href ? (
+                {currentHero?.href ? (
                   <Link href={currentHero.href} aria-label="Explore featured event" className="block">
                     {heroImage}
                   </Link>

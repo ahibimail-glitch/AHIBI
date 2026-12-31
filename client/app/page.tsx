@@ -14,7 +14,7 @@ import type { EventsResponse, Event } from "@/types/event"
 import StickyHeroCards from "@/components/StickyHeroCards"
 import { format } from "date-fns"
 import { getNuscMatchArtwork, getNuscMatchSlug, getNextNuscMatchDate } from "@/lib/nuscHomeMatches"
-import { NUSC_HOME_MATCH_SERIES_ID, NUSC_HOME_MATCH_SERIES, EUPHORIA_FESTIVAL_ID, EUPHORIA_FESTIVAL } from "@/lib/homepageSpecialEvents"
+import { NUSC_HOME_MATCH_SERIES_ID, NUSC_HOME_MATCH_SERIES } from "@/lib/homepageSpecialEvents"
 import SwitchArenaFeatured from "@/components/SwitchArenaFeatured"
 
 type PublicArtist = {
@@ -151,7 +151,6 @@ const uniqueEventsByTitleAndDay = (items: Event[]) => {
 }
 
 const getRecommendedEventBanner = (event: Pick<Event, "banner" | "title" | "slug">) => {
-  if (`${event.title || ""} ${event.slug || ""}`.toLowerCase().includes("euphoria")) return "/euphoria/festival-2026.webp"
   if (event.slug === "noel-christmas-wonderland-2026") return "/noel/mobile.webp"
   // The homepage's NUSC series card uses a stable series slug, so resolve its poster
   // from the next fixture date. Individual match cards still use their own exact slug.
@@ -206,7 +205,6 @@ const CANCELLED_NUSC_MATCH_SLUG = "nusc-home-match-20261219";
 
 const getEventHref = (event: { _id: string; title?: string; slug?: string; externalBookingUrl?: string }) => {
   if (String(event._id) === NUSC_HOME_MATCH_SERIES_ID) return "/nusc-home-matches";
-  if (String(event._id) === EUPHORIA_FESTIVAL_ID || `${event.title || ""} ${event.slug || ""}`.toLowerCase().includes("euphoria")) return "/euphoria-festival-2026";
   if (String(event._id) === RSVP_WORKSHOP_EVENT_ID) return "/events/workshop-rsvp";
   const label = `${event.title || ""} ${event.slug || ""}`.toLowerCase();
   if (label.includes("hornbill") && label.includes("festival") && !label.includes("showcase")) {
@@ -401,7 +399,8 @@ function LegacyHomePage() {
               const isNotExcluded = event._id !== "68dac96e8d5dd14f277d5b1a"
               const isNotCancelled = String(event._id) !== CANCELLED_NUSC_MATCH_ID &&
                 String(event.slug || "").toLowerCase() !== CANCELLED_NUSC_MATCH_SLUG
-              return isUpcoming && isNotExcluded && isNotCancelled && !isArchivedHornbillPromotion(event)
+              const isEuphoria = `${event.title || ""} ${event.slug || ""}`.toLowerCase().includes("euphoria")
+              return isUpcoming && isNotExcluded && isNotCancelled && !isArchivedHornbillPromotion(event) && !isEuphoria
             })
             .sort(
               (a, b) =>
@@ -540,7 +539,6 @@ function LegacyHomePage() {
         if (!response.ok) {
           setFeaturedEvents(uniqueEventsByTitleAndDay([
             NUSC_HOME_MATCH_SERIES,
-            EUPHORIA_FESTIVAL,
           ]))
           return
         }
@@ -553,7 +551,8 @@ function LegacyHomePage() {
             const isNotExcluded = event._id !== "68dac96e8d5dd14f277d5b1a"
             const isNotCancelled = String(event._id) !== CANCELLED_NUSC_MATCH_ID &&
               String(event.slug || "").toLowerCase() !== CANCELLED_NUSC_MATCH_SLUG
-            return isUpcoming && isNotExcluded && isNotCancelled
+            const isEuphoria = `${event.title || ""} ${event.slug || ""}`.toLowerCase().includes("euphoria")
+            return isUpcoming && isNotExcluded && isNotCancelled && !isEuphoria
           })
           .sort(
             (a, b) =>
@@ -562,13 +561,11 @@ function LegacyHomePage() {
         const uniqueRecommendedEvents = uniqueEventsByTitleAndDay([
           ...normalized,
           NUSC_HOME_MATCH_SERIES,
-          EUPHORIA_FESTIVAL,
         ])
         setFeaturedEvents(uniqueRecommendedEvents)
       } catch {
         setFeaturedEvents(uniqueEventsByTitleAndDay([
             NUSC_HOME_MATCH_SERIES,
-            EUPHORIA_FESTIVAL,
           ]))
       } finally {
         setIsLoading(false)
