@@ -206,7 +206,7 @@ export default function EventsPreviewPage() {
 
   const filteredEvents = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
-    return events.filter((event) => {
+    return events.filter((event) => !isEuphoriaEvent(event)).filter((event) => {
       const categoryMatch = selectedCategory === "All" || event.category === selectedCategory
       const queryMatch = !normalizedQuery || [event.title, event.category, event.location?.city].some((value) => String(value || "").toLowerCase().includes(normalizedQuery))
       return categoryMatch && queryMatch
