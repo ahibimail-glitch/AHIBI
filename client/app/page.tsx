@@ -697,7 +697,7 @@ function LegacyHomePage() {
       {/* Hero Carousel Banner */}
       <section className="relative w-full bg-white overflow-hidden">
         {loadingHeroImages ? (
-          <div className="w-full aspect-[2560/900] bg-gray-200 animate-pulse" />
+          <div className="w-full aspect-video bg-gray-200 animate-pulse" />
         ) : (
           <div
             ref={heroMobileTrackRef}
@@ -722,7 +722,7 @@ function LegacyHomePage() {
                 <div
                   key={index}
                   ref={(element) => { heroSlideRefs.current[index] = element }}
-                  className={`relative w-full shrink-0 snap-start transition-opacity duration-700 motion-reduce:transition-none ${
+                  className={`relative aspect-video w-full shrink-0 snap-start overflow-hidden transition-opacity duration-700 motion-reduce:transition-none ${
                     isActive
                       ? "sm:relative sm:opacity-100 sm:z-10"
                       : "sm:absolute sm:inset-x-0 sm:top-0 sm:opacity-0 sm:pointer-events-none"
@@ -732,10 +732,9 @@ function LegacyHomePage() {
                   <Image
                     src={src}
                     alt={`Banner ${index + 1}`}
-                    width={0}
-                    height={0}
+                    fill
                     sizes="100vw"
-                    className="w-full h-auto block"
+                    className="object-cover"
                     priority={index === 0}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent pointer-events-none" />
