@@ -194,7 +194,8 @@ const getLowestPrice = (ticketTypes: { price: number }[] = []): string => {
 const isArchivedHornbillPromotion = (event: Pick<Event, "title" | "slug">) => {
   const label = `${event.title || ""} ${event.slug || ""}`.toLowerCase();
   return label.includes("heli taxi") || label.includes("merch") ||
-    (label.includes("hornbill") && label.includes("festival"));
+    (label.includes("hornbill") && label.includes("festival")) ||
+    (label.includes("switch arena") && /new[\s-]*year|after[\s-]*party|\bnye\b/.test(label));
 };
 
 const RSVP_WORKSHOP_EVENT_ID = "6ac644e31e7f6f9476b839c0";
