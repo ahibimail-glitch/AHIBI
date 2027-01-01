@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import SwitchArenaTables from "@/components/SwitchArenaTables";
+import { notFound } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Switch Arena Table Reservations | Ahibi",
@@ -8,6 +8,6 @@ export const metadata: Metadata = {
 };
 
 export default function SwitchArenaTablesPage() {
-  return <SwitchArenaTables />;
+  notFound();
 }
 
