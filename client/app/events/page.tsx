@@ -28,7 +28,6 @@ import Navbar from "../Navbar";
 import Footer from "../Footer";
 import { Event, EventsResponse } from "@/types/event";
 import { getNuscMatchArtwork } from "@/lib/nuscHomeMatches";
-import SwitchArenaFeatured from "@/components/SwitchArenaFeatured";
 import {
   EVENTS_HERO_IMAGE_WIDTH,
   EVENTS_HERO_IMAGE_HEIGHT,
@@ -488,7 +487,6 @@ export default function EventsPage() {
           )}
         </section>
 
-        <SwitchArenaFeatured />
 
         {/* ── Mobile quick-search bar ──────────────────────────────────────── */}
 
