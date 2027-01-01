@@ -190,7 +190,7 @@ const SectionHeader: React.FC<{ title: string; count: number; dot?: string }> = 
 
 const isCompletedSwitchArenaReservation = (event: Pick<Event, "title" | "slug">) => {
   const label = `${event.title || ""} ${event.slug || ""}`.toLowerCase();
-  return label.includes("switch arena") && /new[\\s-]*year|after[\\s-]*party|\\bnye\\b/.test(label);
+  return label.includes("switch arena") && /new[\s-]*year|after[\s-]*party|\bnye\b/.test(label);
 };
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
