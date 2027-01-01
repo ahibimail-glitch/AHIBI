@@ -188,6 +188,11 @@ const SectionHeader: React.FC<{ title: string; count: number; dot?: string }> = 
   </div>
 );
 
+const isCompletedSwitchArenaReservation = (event: Pick<Event, "title" | "slug">) => {
+  const label = `${event.title || ""} ${event.slug || ""}`.toLowerCase();
+  return label.includes("switch arena") && /new[\\s-]*year|after[\\s-]*party|\\bnye\\b/.test(label);
+};
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function EventsPage() {
@@ -222,6 +227,7 @@ export default function EventsPage() {
           String(event._id) !== CANCELLED_NUSC_MATCH_ID &&
           String((event as any).slug || "").toLowerCase() !== CANCELLED_NUSC_MATCH_SLUG &&
           !isArchivedHornbillPromotion(event) &&
+          !isCompletedSwitchArenaReservation(event) &&
           !`${event.title || ""} ${event.slug || ""}`.toLowerCase().includes("euphoria")
         ));
       } catch (e) {
